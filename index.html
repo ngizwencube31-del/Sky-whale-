@@ -3,32 +3,26 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<meta name="theme-color" content="#05060f" />
-<title>SkyWhale Arcade — 3D Tournament Edition</title>
+<meta name="theme-color" content="#0a0710" />
+<title>RED HORIZON — The Grand Tournament</title>
 <link rel="stylesheet" href="./src/styles.css" />
 </head>
 <body>
   <div id="app">
-    <canvas id="game" aria-label="SkyWhale Arcade game view"></canvas>
+    <div id="stage" aria-label="Fight view"></div>
     <div id="vignette" aria-hidden="true"></div>
-    <div id="scanlines" aria-hidden="true"></div>
-
-    <!-- In-game HUD (health bars, meters, timers). Built by the active game. -->
-    <div id="hud" aria-live="polite"></div>
-
-    <!-- Menus, dialogue, brackets, results. -->
     <div id="ui"></div>
 
     <div id="boot">
-      <div class="boot-mark">🐋</div>
-      <h1>SKYWHALE<span>ARCADE</span></h1>
-      <p class="boot-sub">3D TOURNAMENT EDITION · 2026</p>
+      <div class="boot-mark">拳</div>
+      <h1>RED<span>HORIZON</span></h1>
+      <p class="boot-sub">THE GRAND TOURNAMENT</p>
       <div class="boot-bar"><i></i></div>
-      <p class="boot-hint" id="boot-hint">Spinning up the engine…</p>
+      <p class="boot-hint" id="boot-hint">Sharpening the ink…</p>
     </div>
 
     <noscript>
-      <div class="fs-fallback">SkyWhale Arcade needs JavaScript. Enable it and reload.</div>
+      <p class="noscript">RED HORIZON needs JavaScript and a canvas-capable browser.</p>
     </noscript>
   </div>
   <script type="module" src="./src/main.js"></script>

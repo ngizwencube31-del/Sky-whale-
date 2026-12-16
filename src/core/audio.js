@@ -233,6 +233,9 @@ export class AudioEngine {
   playMusic(trackName) {
     if (!MUSIC[trackName]) return;
     this.ensure();
+    // No AudioContext (headless test, blocked autoplay, ancient browser):
+    // music is a no-op, never a crash.
+    if (!this.ctx) return;
     if (this.current === trackName && this._timer) return;
     this.stopMusic();
     this.current = trackName;

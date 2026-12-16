@@ -1,88 +1,85 @@
 /**
- * Input: keyboard + gamepad unified into named actions with per-tick edge
- * detection. Directions are also recorded in numpad notation (1-9) so the
- * fighting game can recognise quarter-circles and dragon punches.
+ * Input: keyboard + gamepad, normalised into the six-button fighting layout.
+ *
+ * Two players on one keyboard:
+ *   P1  WASD to move · J K L = light/medium/heavy punch · U I O = light/medium/heavy kick
+ *   P2  arrows to move · numpad 1 2 3 = punches · numpad 4 5 6 = kicks
+ *
+ * `read(player)` returns one frame of input as `{dir, mask, press}` where `dir`
+ * is numpad notation, `mask` is the held buttons and `press` is the buttons that
+ * went down since the previous read. The simulation consumes exactly that.
  */
+import { BTN } from '../fight/data.js';
 
-const KEY_ACTIONS = {
-  ArrowLeft: 'left', KeyA: 'left',
-  ArrowRight: 'right', KeyD: 'right',
-  ArrowUp: 'up', KeyW: 'up',
-  ArrowDown: 'down', KeyS: 'down',
-  KeyJ: 'punch',
-  KeyK: 'kick',
-  KeyL: 'heavy',
-  Space: 'action',
-  KeyI: 'special',
-  ShiftLeft: 'drift', ShiftRight: 'drift',
-  Enter: 'confirm',
-  NumpadEnter: 'confirm',
-  Escape: 'pause',
-  KeyM: 'mute',
-  KeyF: 'fullscreen',
-  KeyH: 'help',
-  KeyR: 'restart',
+const BUTTON_BITS = {
+  LP: BTN.LP, MP: BTN.MP, HP: BTN.HP, LK: BTN.LK, MK: BTN.MK, HK: BTN.HK,
 };
 
-const PAD_BUTTONS = {
-  0: ['confirm', 'action'],
-  1: ['kick'],
-  2: ['punch'],
-  3: ['heavy'],
-  4: ['block'],
-  5: ['special'],
-  6: ['special'],
-  7: ['special'],
-  8: ['pause', 'back'],
-  9: ['pause'],
-  12: ['up'], 13: ['down'], 14: ['left'], 15: ['right'],
+const P1_KEYS = {
+  KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down',
+  KeyJ: 'LP', KeyK: 'MP', KeyL: 'HP', KeyU: 'LK', KeyI: 'MK', KeyO: 'HK',
 };
+
+const P2_KEYS = {
+  ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
+  Numpad1: 'LP', Numpad2: 'MP', Numpad3: 'HP', Numpad4: 'LK', Numpad5: 'MK', Numpad6: 'HK',
+};
+
+const PAD_AXES = { left: 14, right: 15, up: 12, down: 13 };
+const PAD_BUTTONS = { LP: 2, MP: 3, HP: 5, LK: 0, MK: 1, HK: 7 };
 
 export class Input {
   constructor() {
-    this.held = new Set();
-    this.pressed = new Set();
-    this.released = new Set();
-    this.axis = { x: 0, y: 0 };
-    this.padIndex = null;
-    this.padPrev = [];
-    this.dirBuffer = [];
+    this.held = [new Set(), new Set()];
+    this.queue = [0, 0];
+    this.anyPress = false;
+    this.padPrev = [[], []];
     this.listeners = new Map();
     this.enabled = true;
 
     this._onKeyDown = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const action = KEY_ACTIONS[e.code];
-      if (!action) return;
-      // Let the game own the keyboard, but never trap browser reload/devtools keys.
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.code)) {
-        e.preventDefault();
-      }
-      // Ignore OS key-repeat so a held key is not treated as repeated presses.
-      if (this.held.has(action)) return;
-      this._press(action);
-      this.held.add(action);
-      this._emitAction(action);
+      const p1 = P1_KEYS[e.code];
+      const p2 = P2_KEYS[e.code];
+      if (!p1 && !p2) return;
+      if (e.repeat) return;
+      e.preventDefault();
+      if (p1) this._down(0, p1);
+      if (p2) this._down(1, p2);
     };
+
     this._onKeyUp = (e) => {
-      const action = KEY_ACTIONS[e.code];
-      if (!action) return;
-      this.held.delete(action);
-      this.released.add(action);
+      const p1 = P1_KEYS[e.code];
+      const p2 = P2_KEYS[e.code];
+      if (p1) this.held[0].delete(p1);
+      if (p2) this.held[1].delete(p2);
     };
+
+    this._onBlur = () => {
+      this.held.forEach((set) => set.clear());
+      this.queue = [0, 0];
+    };
+  }
+
+  bind() {
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
-    this._onBlur = () => {
-      // Losing focus must not leave a key latched or a press pending.
-      this.held.clear();
-      this.pressed.clear();
-      this.released.clear();
-      this.axis.x = 0;
-      this.axis.y = 0;
-    };
     window.addEventListener('blur', this._onBlur);
-    window.addEventListener('gamepadconnected', (e) => { this.padIndex = e.gamepad.index; });
-    window.addEventListener('gamepaddisconnected', () => { this.padIndex = null; });
+  }
+
+  unbind() {
+    window.removeEventListener('keydown', this._onKeyDown);
+    window.removeEventListener('keyup', this._onKeyUp);
+    window.removeEventListener('blur', this._onBlur);
+  }
+
+  _down(player, action) {
+    if (this.held[player].has(action)) return;
+    this.held[player].add(action);
+    const bit = BUTTON_BITS[action];
+    if (bit) this.queue[player] |= bit;
+    this.anyPress = true;
+    this.listeners.get(action)?.forEach((fn) => fn());
   }
 
   on(action, fn) {
@@ -91,120 +88,67 @@ export class Input {
     return () => this.listeners.get(action)?.delete(fn);
   }
 
-  _emitAction(action) {
-    this.listeners.get(action)?.forEach((fn) => fn());
-  }
+  isDown(player, action) { return this.held[player].has(action); }
 
-  _press(action) {
-    this.pressed.add(action);
-    // Feed the motion buffer with a fresh direction entry.
-    this._recordDir(action);
-  }
-
-  _recordDir(action) {
-    const dx = (this.held.has('right') || action === 'right' ? 1 : 0) - (this.held.has('left') || action === 'left' ? 1 : 0);
-    const dy = (this.held.has('down') || action === 'down' ? 1 : 0) - (this.held.has('up') || action === 'up' ? 1 : 0);
-    if (dx === 0 && dy === 0) return;
-    const num = dx === 0 ? (dy > 0 ? 2 : 8) : dy === 0 ? (dx > 0 ? 6 : 4) : dy > 0 ? (dx > 0 ? 3 : 1) : (dx > 0 ? 9 : 7);
-    const last = this.dirBuffer[this.dirBuffer.length - 1];
-    if (!last || last.d !== num) this.dirBuffer.push({ d: num, t: performance.now() });
-  }
-
-  isDown(action) { return this.held.has(action); }
-  wasPressed(action) { return this.pressed.has(action); }
-  wasReleased(action) { return this.released.has(action); }
-
-  /** Analogue-friendly horizontal axis in [-1, 1]. */
-  get x() { return (this.held.has('right') ? 1 : 0) - (this.held.has('left') ? 1 : 0); }
-  get y() { return (this.held.has('down') ? 1 : 0) - (this.held.has('up') ? 1 : 0); }
-
-  pollGamepad() {
-    if (this.padIndex === null) return;
+  /** Poll gamepads and fold their edges into the same queues. */
+  pollGamepads() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    const pad = pads?.[this.padIndex];
-    if (!pad) return;
-    const dead = 0.35;
-    this.axis.x = Math.abs(pad.axes[0] || 0) > dead ? pad.axes[0] : 0;
-    this.axis.y = Math.abs(pad.axes[1] || 0) > dead ? pad.axes[1] : 0;
-
-    const now = performance.now();
-    for (let i = 0; i < pad.buttons.length; i++) {
-      const down = pad.buttons[i]?.pressed || (pad.buttons[i]?.value ?? 0) > 0.5;
-      const was = !!this.padPrev[i];
-      if (down && !was) {
-        for (const a of PAD_BUTTONS[i] || []) {
-          this.held.add(a);
-          this._press(a);
-          this._emitAction(a);
+    for (let p = 0; p < 2; p += 1) {
+      const pad = pads?.[p];
+      if (!pad) continue;
+      let mask = 0;
+      for (const [action, index] of Object.entries(PAD_BUTTONS)) {
+        const btn = pad.buttons[index];
+        const down = btn?.pressed || (btn?.value ?? 0) > 0.5;
+        if (down) {
+          mask |= BUTTON_BITS[action];
+          if (!this.padPrev[p][index]) this.queue[p] |= BUTTON_BITS[action];
         }
-      } else if (!down && was) {
-        for (const a of PAD_BUTTONS[i] || []) {
-          // Only clear when no other pad button still maps to the action.
-          const stillDown = (PAD_BUTTONS[i] || []).some((other) => other !== a && this.held.has(other));
-          if (!stillDown) this.held.delete(a);
-          this.released.add(a);
-        }
+        this.padPrev[p][index] = down;
       }
-      this.padPrev[i] = down;
+      this.padMasks = this.padMasks ?? [0, 0];
+      this.padMasks[p] = mask;
+      const ax = pad.axes[0] ?? 0;
+      const ay = pad.axes[1] ?? 0;
+      this.padDir = this.padDir ?? [5, 5];
+      const dead = 0.4;
+      let x = 0;
+      let y = 0;
+      if (pad.buttons[PAD_AXES.left]?.pressed || ax < -dead) x = -1;
+      if (pad.buttons[PAD_AXES.right]?.pressed || ax > dead) x = 1;
+      if (pad.buttons[PAD_AXES.up]?.pressed || ay < -dead) y = -1;
+      if (pad.buttons[PAD_AXES.down]?.pressed || ay > dead) y = 1;
+      this.padDir[p] = x === 0 && y === 0 ? 5 : x === 0 ? (y > 0 ? 2 : 8) : y === 0 ? (x > 0 ? 6 : 4) : (x > 0 ? (y > 0 ? 3 : 9) : (y > 0 ? 1 : 7));
     }
-
-    for (const [axisIndex, neg, pos] of [[0, 'left', 'right'], [1, 'up', 'down']]) {
-      const v = pad.axes[axisIndex] || 0;
-      if (v < -dead && !this.held.has(neg)) { this.held.add(neg); this._press(neg); }
-      else if (v > dead && !this.held.has(pos)) { this.held.add(pos); this._press(pos); }
-      else if (Math.abs(v) <= dead) { this.held.delete(neg); this.held.delete(pos); }
-    }
-    if (pad.axes[0] && Math.abs(pad.axes[0]) > dead) this.dirBuffer.push({ d: pad.axes[0] > 0 ? 6 : 4, t: now });
   }
 
-  /** Directional input relative to a facing (+1 right / -1 left) as numpad. */
-  dirRelative(facing) {
-    const dx = this.x * facing;
-    const dy = this.y;
-    if (dx === 0 && dy === 0) return 5;
-    if (dx === 0) return dy > 0 ? 2 : 8;
-    if (dy === 0) return dx > 0 ? 6 : 4;
-    return dy > 0 ? (dx > 0 ? 3 : 1) : (dx > 0 ? 9 : 7);
-  }
+  /** One frame of input for a player. Clears that player's press queue. */
+  read(player) {
+    const set = this.held[player];
+    const x = (set.has('right') ? 1 : 0) - (set.has('left') ? 1 : 0);
+    const y = (set.has('down') ? 1 : 0) - (set.has('up') ? 1 : 0);
+    let dir = x === 0 && y === 0 ? 5 : x === 0 ? (y > 0 ? 2 : 8) : y === 0 ? (x > 0 ? 6 : 4) : (x > 0 ? (y > 0 ? 3 : 9) : (y > 0 ? 1 : 7));
 
-  /** Returns true when `pattern` (array of numpad dirs) is a suffix of recent input. */
-  matchMotion(pattern, facing, windowMs = 320) {
-    const now = performance.now();
-    const recent = this.dirBuffer.filter((e) => now - e.t < windowMs);
-    const seq = [];
-    for (const e of recent) {
-      const rel = this._relativeNumpad(e.d, facing);
-      if (seq[seq.length - 1] !== rel) seq.push(rel);
+    let mask = 0;
+    for (const [action, bit] of Object.entries(BUTTON_BITS)) if (set.has(action)) mask |= bit;
+    if (this.padMasks?.[player]) {
+      mask |= this.padMasks[player];
+      if (this.padDir?.[player] !== 5) dir = this.padDir[player];
     }
-    let pi = 0;
-    for (let i = 0; i < seq.length && pi < pattern.length; i++) {
-      if (seq[i] === pattern[pi]) pi++;
-    }
-    return pi === pattern.length;
+    const press = this.queue[player];
+    this.queue[player] = 0;
+    return { dir, mask, press };
   }
 
-  _relativeNumpad(d, facing) {
-    if (facing >= 0) return d;
-    // Mirror horizontally: 6<->4, 3<->1, 9<->7.
-    return { 1: 3, 2: 2, 3: 1, 4: 6, 5: 5, 6: 4, 7: 9, 8: 8, 9: 7 }[d];
-  }
-
-  clearMotions() { this.dirBuffer.length = 0; }
-
-  /** Call once per simulation tick, after all systems read the frame input. */
-  endTick() {
-    this.pressed.clear();
-    this.released.clear();
-    if (this.dirBuffer.length > 24) this.dirBuffer.splice(0, this.dirBuffer.length - 24);
+  /** Menu helper: was any attack/confirm button pressed this frame? */
+  consumeAny() {
+    const hit = this.anyPress;
+    this.anyPress = false;
+    return hit;
   }
 
   destroy() {
-    window.removeEventListener('keydown', this._onKeyDown);
-    window.removeEventListener('keyup', this._onKeyUp);
-    window.removeEventListener('blur', this._onBlur);
-    this.listeners.clear();
-    this.held.clear();
-    this.pressed.clear();
-    this.released.clear();
+    this.unbind();
+    this.held.forEach((set) => set.clear());
   }
 }

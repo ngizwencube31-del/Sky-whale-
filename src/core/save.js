@@ -8,21 +8,16 @@
  * instead of crashing the game on boot.
  */
 
-const KEY = 'skywhale-arcade-v2';
-const VERSION = 2;
+const KEY = 'redhorizon-v1';
+const LEGACY_KEY = 'skywhale-arcade-v2';
+const VERSION = 3;
 
 const DEFAULTS = {
   version: VERSION,
   coins: 0,
   settings: { music: 0.42, sfx: 0.75, mute: false, quality: 'high', hints: true },
-  fighter: { wins: 0, losses: 0, unlocked: [], bestStreak: 0 },
-  tournament: {
-    active: false, round: 0, seed: 0, bracket: null, snapshot: null,
-    champion: null, wins: 0,
-  },
-  kart: { bestTimes: {}, wins: 0, races: 0 },
-  brawler: { bestScore: 0, stagesCleared: 0, wins: 0 },
-  tutorial: { fighter: false, kart: false, brawler: false },
+  career: { wins: 0, losses: 0, clears: 0, bestStreak: 0 },
+  tutorial: { fighter: false },
   lastFighter: 'ryu',
 };
 
@@ -46,15 +41,28 @@ function sanitize(defaults, incoming) {
   return out;
 }
 
-/** Bring an older payload forward. Unknown versions are treated as current. */
+/**
+ * Bring an older payload forward. The 3D "Sky Whale Arcade" build stored its
+ * career under `fighter.*`; keep the player's wins, coins and character.
+ */
 function migrate(data) {
   const next = { ...data };
   if (!Number.isFinite(next.version)) next.version = 1;
-  if (next.version < 2) {
-    // v1 kept story progress and no tournament snapshot; both are optional now.
-    delete next.story;
-    next.tournament = { ...DEFAULTS.tournament, ...(isPlainObject(next.tournament) ? next.tournament : {}) };
-    next.version = 2;
+  if (next.version < 3) {
+    const old = isPlainObject(next.fighter) ? next.fighter : {};
+    next.career = {
+      ...DEFAULTS.career,
+      wins: Number.isFinite(old.wins) ? old.wins : 0,
+      losses: Number.isFinite(old.losses) ? old.losses : 0,
+      clears: Number.isFinite(next.kart?.wins) ? 0 : 0,
+      bestStreak: Number.isFinite(old.bestStreak) ? old.bestStreak : 0,
+    };
+    next.tutorial = { fighter: !!(next.tutorial && next.tutorial.fighter) };
+    delete next.fighter;
+    delete next.kart;
+    delete next.brawler;
+    delete next.tournament;
+    next.version = 3;
   }
   return next;
 }
@@ -77,6 +85,13 @@ export const save = {
   version: VERSION,
 
   load() {
+    // Fall back to the previous build's save so nobody loses their progress.
+    if (!readStorage()) {
+      try {
+        const legacy = localStorage.getItem(LEGACY_KEY);
+        if (legacy) localStorage.setItem(KEY, legacy);
+      } catch { /* private mode: nothing to migrate */ }
+    }
     const raw = readStorage();
     this.data = raw ? sanitize(DEFAULTS, migrate(raw)) : clone(DEFAULTS);
     this.data.version = VERSION;

@@ -1,9 +1,9 @@
 {
-  "name": "skywhale-arcade",
-  "version": "2.0.0",
+  "name": "red-horizon",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
-  "description": "SkyWhale Arcade 3D Tournament Edition - Three.js arcade hub with a Street Fighter-style fighter, a kart racer and a street brawler.",
+  "description": "RED HORIZON — a 2D manga-style arcade fighting game: six buttons, motion specials, parries and a hand-drawn ink look rendered entirely in canvas.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -14,12 +14,8 @@
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "typecheck": "tsc -p tsconfig.json"
   },
-  "dependencies": {
-    "three": "^0.187.0"
-  },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "@types/three": "^0.187.0",
     "eslint": "^9.39.5",
     "globals": "^17.15.0",
     "typescript": "^7.0.2",

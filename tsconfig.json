@@ -6,15 +6,20 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "bundler",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "strict": false,
     "noImplicitAny": false,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
   "files": [
-    "src/core/save.js",
-    "src/systems/tournament.js",
-    "src/systems/arcade.js"
+    "src/fight/data.js",
+    "src/fight/sim.js",
+    "src/fight/ai.js",
+    "src/core/save.js"
   ]
 }

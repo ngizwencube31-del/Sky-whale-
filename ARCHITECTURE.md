@@ -1,157 +1,96 @@
 # Architecture
 
-SkyWhale Arcade is a client-only Three.js app. There is no server, no asset
-pipeline and no framework: `index.html` boots `src/main.js`, which builds an
-`App` that owns an `Engine`, an `Input`, an `AudioEngine` and a `Save` object.
+RED HORIZON is a canvas game with a hard split between **simulation** and
+**presentation**. Nothing in `src/fight/sim.js` knows that a canvas exists, and
+nothing in the renderer decides game state.
 
 ```
-main.js  →  App (router + persistence)
-             ├── Engine      renderer, camera, fixed-step loop, screen stack
-             ├── Input       keyboard + gamepad → named actions, per-tick edges
-             ├── AudioEngine procedural music and SFX (Web Audio)
-             └── screens     TitleScene | HubScene | FighterGame | KartGame | BrawlerGame
+input.js ──► sim.js (60 Hz, pure) ──► events ──► screen.js ──► art / stage / hud
+                    ▲                                  │
+                 ai.js ────────────────────────────────┘
 ```
 
-## The loop
+## The simulation (`src/fight/sim.js`)
 
-`Engine._loop` accumulates real time and runs **fixed 60 Hz simulation steps**,
-then renders once. A variable refresh rate therefore cannot change frame data,
-kart physics or AI reaction times.
+- `Match.step(inputA, inputB)` advances exactly one frame at 60 Hz. Inputs are
+  `{dir, mask, press}` in numpad notation with the six buttons as a bitmask.
+- Deterministic: all randomness comes from a seeded `mulberry32`, so a match is
+  reproducible from its input stream. That is what makes the regression tests
+  meaningful and leaves the door open for rollback netcode.
+- State lives on two `Fighter` objects (`state`, `stateT`, `move`, `af`, `vx`,
+  `vy`, `juggle`, `stun`, `guard`, `meter`). The renderer reads those fields and
+  never writes them.
+- Frame data comes from `data.js`: `startup / active / recovery`, damage,
+  hitstun, blockstun, stun, hitstop, and a hitbox box in world units relative to
+  a right-facing fighter. `worldBox()` mirrors it for the other side, so a hitbox
+  can never be authored backwards.
+- Events (`hit`, `block`, `parry`, `fireball`, `ko`, `roundStart`, …) are queued
+  and drained by the screen, which turns them into sound and sparks. The sim
+  never touches audio or pixels.
 
-Each step is:
+### Feel rules that matter
 
-```js
-input.pollGamepad();
-screen.update(1 / 60);
-input.endTick();          // clears the "pressed" edge for the next step
-```
+| System | Rule |
+| --- | --- |
+| Input buffer | a button pressed during recovery is remembered for 6 frames |
+| Blocking | hold away; lows need down-back; overheads need standing; air block beats anything but lows |
+| Parry | tapping toward the attack inside 6 frames negates it and builds meter |
+| Hitstop | freezes both bodies but keeps buffering, so links still feel responsive |
+| Combo scaling | every extra hit takes 9% damage, floored at 35% |
+| Juggle | airborne hits decay; the sixth forces a knockdown |
+| Walls | knockback above 520 u/s bounces the body off the corner |
+| Dizzy | stun accumulates, decays, and at 34 points forces a mashable dizzy |
 
-`input.endTick()` is the important line: `wasPressed()` is true for exactly one
-simulation tick. Forgetting it makes every press latch forever, which is why it
-lives in the engine and not in each game.
+## The AI (`src/fight/ai.js`)
 
-## Screen lifecycle
+The CPU produces the same `{dir, mask, press}` packets a keyboard does — it can
+only do what a player can do. Difficulty changes reaction frames and tendencies
+(guard rate, aggression, anti-air rate), never the rules. Motion specials are
+emitted as real multi-frame direction sequences, so the CPU is bound by the same
+input parser as the player.
 
-Screens are created and destroyed constantly (every match, race and menu), so
-they share one contract, implemented by `src/core/game.js`:
+## Rendering (`src/fight/art.js`, `stage.js`, `hud.js`)
 
-```text
-mount(engine) → build() → update(dt)* → [pause/resume]* → unmount() → teardown()
-```
+- Fighters are **2D skeletal figures**, not sprites: a pose function converts
+  simulation state into joint angles, then limbs are drawn as tapered
+  ink-outlined volumes with cel gradients, halftone shadow and motion arcs.
+  Every frame is generated, so there is no sprite sheet and no frame stepping.
+- Backdrops are painted procedurally (sky gradient, halftone sun, silhouette
+  skyline, crowd, perspective ground) with parallax tied to the camera. If a
+  painted panel is supplied at `stage.image`, it replaces the far layer.
+- The screen owns a fixed-step accumulator: simulation always advances in 1/60 s
+  steps while rendering happens once per `requestAnimationFrame`.
+- HUD is canvas-drawn: health bars with a damage ghost, round pips, the timer
+  and a three-segment super meter.
 
-* `build()` constructs the scene, entities and HUD.
-* `step(dt)` is the simulation. It never runs while paused or disposed.
-* `teardown()` releases mode-specific objects; the base class then clears the
-  HUD, stops music and frees GPU resources.
-* `pause()`/`resume()` are handled by the base class, which stops and restarts
-  the mode's music track (`this.musicTrack`).
+## Input (`src/core/input.js`)
 
-### Game-flow timing
+Two players on one keyboard plus gamepads, normalised into button bitmasks.
+`read(player)` returns one frame and clears that player's press queue, so a
+button edge is consumed exactly once even when a frame runs several sim steps.
 
-All "wait 1.6 s then show results" delays use `this.after(seconds, fn)` — a
-**simulation timer**, not `setTimeout`. Consequences:
+## Persistence (`src/core/save.js`)
 
-* pausing pauses the countdown, so results never pop over the pause sheet;
-* quitting to the hub cancels every pending transition;
-* headless tests can drive a full match by stepping `update(1/60)`.
-
-`setTimeout` in game code is a bug. The only remaining uses are UI CSS timers
-(`ui.js`) and audio note scheduling.
-
-## Ownership and GPU resources
-
-Three.js never frees a geometry or material automatically, and this project
-builds a new scene per match. `src/core/dispose.js` walks the scene on unmount
-and disposes geometries, materials and textures.
-
-Two caches are intentionally shared across screens and must survive teardown:
-
-* `engine.js` → `shared.mats` (via `mat()` / `glowMat()`)
-* `render/character.js` → `geomCache` (capsules and boxes reused by every rig)
-
-Both expose identity checks (`isSharedMaterial`, `isSharedGeometry`) that the
-disposer uses to skip them. Adding a new cache means adding a matching check.
-
-## Data-driven fighters
-
-`src/data/fighters.js` is the single source of truth: stats, modifiers, costume
-flags, per-character move renames and the shared frame data (`BASE_MOVES`).
-`fighter.js` has no character-specific branches; it reads move `startup`,
-`active`, `recovery`, `hitstun`, `blockstun`, `level`, `reach`, `knockdown`,
-`projectile` and `superMove` fields.
-
-Adding a fighter is a data change plus an ending card in `systems/arcade.js`.
-
-## Persistence
-
-`src/core/save.js` treats localStorage as untrusted: `load()` parses, migrates
-older versions, then re-sanitises every field against `DEFAULTS`, which doubles
-as the schema. Unknown keys are dropped, wrong types fall back to defaults, and
-a corrupt payload degrades to a fresh save instead of throwing on boot.
-
-## Rendering pipeline
-
-The high quality preset renders through `EffectComposer` (render → UnrealBloom →
-OutputPass) so emissive trim, projectiles and neon stages bloom. The composer
-renders into a 4×MSAA half-float target — the context `antialias` flag only
-covers the default framebuffer, so edge quality would otherwise collapse the
-moment bloom is enabled. The low preset skips the composer entirely and disables
-shadows; the passes follow whichever scene the active screen owns.
-
-Image-based lighting is generated once at boot from `RoomEnvironment` through
-`PMREMGenerator` and assigned to `scene.environment` (plus a quality-scaled
-`environmentIntensity`), so PBR materials pick up soft studio reflections
-instead of reading as directionally-lit plastic. Character rigs are smooth-shaded
-`MeshStandardMaterial` with per-surface roughness/metalness, higher-segment
-primitives, sculpted faces/hands, and a floor-locked contact blob that keeps
-fighters planted when the shadow map is too soft to read. Ground textures take
-the adapter's maximum anisotropy (clamped to 8).
-
-### Art assets (`public/assets`, CC0)
-
-`src/render/assets.js` is the only module that talks to the network, and it
-follows one rule: **nothing blocks a frame.**
-
-- **Lighting.** A scene opts into a mood with `scene.userData.env`
-  (`'studio'` default, `'neon'` for the lobby). `Engine.setEnvironment()` loads
-  the matching 1k RADIANCE HDR, filters it through `PMREMGenerator` once per
-  preset, and swaps `scene.environment`. Until it arrives — or if the file is
-  missing, offline, or the GPU rejects it — the procedural `RoomEnvironment`
-  stays in place, so the first frame is always lit.
-- **Materials.** `surface(material, kind)` registers a material for a PBR map
-  set (`fabric`, `leather`, `metal`, `concrete`) and patches it in when the
-  textures land. Fighter albedo stays data-driven per character; the maps supply
-  weave, grain and brushed-metal response. Tiles are shared per
-  `(kind, repeat)` so ten rigs still cost one upload per map.
-- **Headless.** Every entry point no-ops without a `document`, which is what lets
-  the Node test harness build rigs and stages with no DOM and no GPU.
-
-All third-party art is CC0 (Poly Haven) and byte-verified against the mirror
-manifest — see `public/assets/CREDITS.md`.
-
-## Types
-
-`npm run typecheck` runs `tsc` over the pure domain logic (save schema, ladder,
-bracket, roster frame data) using JSDoc typedefs. It is deliberately scoped: the
-goal is catching data and schema mistakes, not annotating three.js call sites.
+`localStorage` is treated as untrusted input: every field is validated against a
+defaults object that doubles as the schema, so a truncated or hand-edited save
+degrades to defaults instead of breaking boot. The v3 schema migrates the old
+3D build's record (`fighter.*`, `kart.*`) and deletes the retired modes.
 
 ## Tests
 
-Two suites run headless in Node — no browser or GPU required:
-
 | Suite | What it protects |
 | --- | --- |
-| `tests/smoke.mjs` | Roster/frame-data invariants, ladder + bracket simulation, rig/pose maths, FX pooling, balance spread |
-| `tests/headless.mjs` | Mounts the real games, title and hub against a stubbed DOM and steps them: input edges, simulation timers, save migration, resource disposal, hits, laps, waves and KOs |
+| `tests/smoke.mjs` (288 checks) | Roster/frame-data invariants, hitbox geometry, blocking vs lows/overheads, throws, projectiles and clashes, supers, determinism, round flow, AI sanity |
+| `tests/headless.mjs` (40 checks) | Mounts the real fight screen against a stub DOM/canvas and runs whole matches: render path, camera, event → audio, KO presentation, save migration and corrupt-save recovery |
 
-`npm run check` = lint + typecheck + both suites + production build. GitHub Actions runs the
+`npm run check` = lint + typecheck + both suites + production build. CI runs the
 same command on every push.
 
 ## Deliberate limits
 
-* No physics engine: fighters and brawlers use axis-aligned distance checks in a
-  lane, karts follow a spline. That is the correct trade-off for arcade feel.
-* No asset files: every texture is a canvas, every sound an oscillator, every
-  model primitives. The build stays self-contained and offline-capable.
-* Menus are DOM, the game is WebGL. That keeps text crisp and accessible
-  (real `<button>`s, focus rings, keyboard navigation) without a UI framework.
+- No netcode. The simulation is deterministic and input-driven, which is the
+  prerequisite, but rollback needs a second pass.
+- No bitmap art. Everything is drawn from code, which keeps the download at
+  ~26 kB gzipped and makes restyling a code change rather than an asset pipeline.
+- Single-lane 2D physics: no 3D depth, no ragdolls. That is the correct
+  trade-off for an arcade fighter.

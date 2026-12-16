@@ -1,8 +1,7 @@
 import { defineConfig } from 'vite';
 
-// The game is a pure client-side canvas app. No backend, no external assets:
-// every model, texture, sound and track is generated from code at runtime,
-// so it also works offline from the Ventoy USB stick via the static build.
+// Pure client-side canvas game: no backend, no runtime dependencies, no bitmap
+// assets. The whole thing is code, so the build is a couple of small ES modules.
 export default defineConfig({
   base: './',
   server: {
@@ -17,14 +16,6 @@ export default defineConfig({
   build: {
     target: 'es2020',
     outDir: 'dist',
-    assetsInlineLimit: 0,
-    chunkSizeWarningLimit: 1200,
-    rollupOptions: {
-      output: {
-        // three never changes between deploys; keep it cacheable and separate
-        // from game code.
-        manualChunks: (id) => (id.includes('node_modules/three') ? 'three' : undefined),
-      },
-    },
+    chunkSizeWarningLimit: 600,
   },
 });
