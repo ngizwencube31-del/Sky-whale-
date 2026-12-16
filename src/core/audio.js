@@ -151,6 +151,10 @@ export class AudioEngine {
       case 'whiff':
         this.noise({ dur: 0.13, gain: 0.16, freq: 2400, type: 'bandpass', q: 2 });
         break;
+      case 'dash':
+        this.noise({ dur: 0.18, gain: 0.22, freq: 1700, type: 'bandpass', q: 1.2 });
+        this.tone({ freq: 300, freqEnd: 880, type: 'triangle', dur: 0.15, gain: 0.1 });
+        break;
       case 'jump':
         this.tone({ freq: 300, freqEnd: 660, type: 'square', dur: 0.13, gain: 0.16 });
         break;

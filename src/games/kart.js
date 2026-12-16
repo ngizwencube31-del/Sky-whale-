@@ -402,6 +402,8 @@ export class KartGame extends Game {
     this.t += dt;
 
     if (this.phase === 'countdown') {
+      // Track when the throttle was pressed so a well-timed start pays off.
+      if (this.input.wasPressed('up')) this._throttleAt = this.countdown;
       this.countdown -= dt;
       const n = Math.ceil(this.countdown);
       if (n !== this.lastCount && n > 0 && n <= 3) {
@@ -413,6 +415,7 @@ export class KartGame extends Game {
         this.phase = 'race';
         callout('GO!', { color: '#7dff6b', time: 700 });
         this.audio.sfx('go');
+        this._applyStartBoost();
       }
       this._updateCamera(dt);
       this._updateVisuals(dt);
@@ -426,11 +429,25 @@ export class KartGame extends Game {
     this._updateAi(dt);
     this._updateBoxes(dt);
     this._updateItems(dt);
+    this._bump();
     this._updatePositions();
     this._updateCamera(dt);
     this._updateVisuals(dt);
     this._updateHud();
     if (this.player.finished && this.phase === 'race') this._finish();
+  }
+
+  /** Throttle held at "GO" gives a launch boost; a late press gives more. */
+  _applyStartBoost() {
+    const k = this.player;
+    if (!this.input.isDown('up')) return;
+    const perfect = this._throttleAt !== undefined && this._throttleAt <= 0.35;
+    k.boost = Math.max(k.boost, perfect ? 1.4 : 0.85);
+    k.speed = 10 + (perfect ? 10 : 4);
+    this.audio.sfx('boost');
+    callout(perfect ? 'PERFECT START!' : 'START BOOST', {
+      color: perfect ? '#ffd166' : '#22e6ff', small: !perfect, time: 900,
+    });
   }
 
   _keys() { return this.input; }
@@ -486,6 +503,11 @@ export class KartGame extends Game {
   }
 
   _propel(k, dt) {
+    // Running wide costs speed, which makes the racing line matter.
+    if (Math.abs(k.lateral) > 0.92) {
+      k.speed *= Math.max(0, 1 - 1.4 * dt);
+      if (k === this.player && Math.random() < 0.12) this.engine.shake(0.05, 0.08);
+    }
     k.prevU = k.u;
     k.dist = (k.dist || 0) + k.speed * dt;
     const total = this.track.length;
@@ -514,6 +536,11 @@ export class KartGame extends Game {
     for (const k of this.rivals) {
       if (k.finished) continue;
       if (k.spin > 0) { k.spin -= dt; k.speed = damp(k.speed, 10, 3, dt); this._propel(k, dt); continue; }
+      // Rivals use what they picked up, with a human-ish reaction delay.
+      if (k.item !== 'none') {
+        k.itemT = (k.itemT || 0) - dt;
+        if (k.itemT <= 0) this._useItem(k);
+      }
       // Follow a racing line with a slow sine wander and a bit of rubber banding.
       const wantedLateral = Math.sin((k.u + k.index * 0.17) * Math.PI * 4) * 0.55;
       k.lateral = damp(k.lateral, wantedLateral, 1.2, dt);
@@ -527,8 +554,31 @@ export class KartGame extends Game {
     }
   }
 
+  _bump() {
+    const all = [this.player, ...this.rivals];
+    for (let i = 0; i < all.length; i++) {
+      for (let j = i + 1; j < all.length; j++) {
+        const a = all[i], b = all[j];
+        if (a.finished || b.finished) continue;
+        let du = Math.abs(a.u - b.u);
+        du = Math.min(du, 1 - du);
+        if (du > 0.007) continue;
+        const dl = a.lateral - b.lateral;
+        if (Math.abs(dl) > 0.3) continue;
+        const dir = Math.sign(dl) || 1;
+        // Side-by-side contact pushes both karts apart and scrubs speed.
+        a.lateral = clamp(a.lateral + dir * 0.05, -1, 1);
+        b.lateral = clamp(b.lateral - dir * 0.05, -1, 1);
+        const slower = a.speed < b.speed ? a : b;
+        const faster = slower === a ? b : a;
+        slower.speed *= 0.985;
+        faster.speed *= 0.98;
+        if (a === this.player || b === this.player) this.engine.shake(0.06, 0.08);
+      }
+    }
+  }
+
   _updateBoxes(dt) {
-    const k = this.player;
     for (const b of this.boxes) {
       if (!b.active) {
         b.respawn -= dt;
@@ -540,15 +590,21 @@ export class KartGame extends Game {
       const half = this.track.def.halfWidth;
       const pos = this._pointAt(b.u, b.lateral * half, 1.1);
       b.mesh.position.copy(pos);
-      let du = Math.abs(k.u - b.u);
-      du = Math.min(du, 1 - du);
-      if (du < 0.008 && Math.abs(k.lateral - b.lateral) < 0.45 && k.item === 'none') {
-        b.active = false;
-        b.mesh.visible = false;
-        b.respawn = 5;
-        k.item = ['mushroom', 'shell', 'banana'][(Math.random() * 3) | 0];
-        this.audio.sfx('item');
-        toast(`Item: ${ITEM_ICONS[k.item]}`, 900);
+      for (const kart of [this.player, ...this.rivals]) {
+        if (kart.item !== 'none' || kart.finished) continue;
+        let du = Math.abs(kart.u - b.u);
+        du = Math.min(du, 1 - du);
+        if (du < 0.008 && Math.abs(kart.lateral - b.lateral) < 0.45) {
+          b.active = false;
+          b.mesh.visible = false;
+          b.respawn = 5;
+          kart.item = ['mushroom', 'shell', 'banana'][(Math.random() * 3) | 0];
+          kart.itemT = rand(0.7, 2);
+          if (kart === this.player) {
+            this.audio.sfx('item');
+            toast(`Item: ${ITEM_ICONS[kart.item]}`, 900);
+          }
+        }
       }
     }
   }

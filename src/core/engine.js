@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 /**
  * Engine: renderer, scene, camera, fixed-timestep loop and screen routing.
@@ -63,12 +67,43 @@ export class Engine {
     this.resize();
 
     this._loop = this._loop.bind(this);
+    this.composer = null;
+  }
+
+  /**
+   * Bloom is what makes the neon stages read as arcade hardware rather than
+   * polygons. It costs a downsample + blur chain, so it is a "high" preset
+   * feature only.
+   */
+  _buildComposer() {
+    const size = this.renderer.getSize(new THREE.Vector2());
+    const composer = new EffectComposer(this.renderer);
+    composer.setPixelRatio(this.renderer.getPixelRatio());
+    composer.setSize(size.x, size.y);
+    this.renderPass = new RenderPass(this.scene, this.camera);
+    composer.addPass(this.renderPass);
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.55, 0.5, 0.82);
+    composer.addPass(this.bloomPass);
+    composer.addPass(new OutputPass());
+    this.composer = composer;
+  }
+
+  _dropComposer() {
+    if (!this.composer) return;
+    this.composer.dispose?.();
+    this.composer = null;
+    this.renderPass = null;
+    this.bloomPass = null;
   }
 
   resize() {
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
     this.renderer.setSize(w, h, false);
+    if (this.composer) {
+      this.composer.setPixelRatio(this.renderer.getPixelRatio());
+      this.composer.setSize(w, h);
+    }
     this.camera.aspect = w / h;
     // Widen the field of view a touch on portrait screens so both fighters fit.
     this.camera.fov = this.camera.aspect < 1 ? 66 : 52;
@@ -110,6 +145,8 @@ export class Engine {
     this.renderer.setPixelRatio(ratio);
     this.renderer.shadowMap.enabled = this.quality === 'high';
     this.renderer.shadowMap.needsUpdate = true;
+    if (this.quality === 'high' && !this.composer) this._buildComposer();
+    if (this.quality === 'low') this._dropComposer();
     // Materials cache the shadow state, so force a recompile of what is loaded.
     this.scene?.traverse?.((object) => {
       const material = object.material;
@@ -170,7 +207,14 @@ export class Engine {
       shook = true;
     }
 
-    this.renderer.render(this.scene, cam);
+    if (this.composer && this.renderPass) {
+      // Each screen owns its own scene, so the passes follow the engine.
+      this.renderPass.scene = this.scene;
+      this.renderPass.camera = cam;
+      this.composer.render(delta);
+    } else {
+      this.renderer.render(this.scene, cam);
+    }
 
     if (shook) {
       cam.position.x -= sx; cam.position.y -= sy; cam.position.z -= sz;
@@ -184,6 +228,7 @@ export class Engine {
     this.canvas.removeEventListener('webglcontextlost', this._onContextLost);
     this.stop();
     this.screen?.unmount?.();
+    this._dropComposer();
     this.renderer.dispose();
   }
 }

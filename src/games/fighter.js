@@ -9,6 +9,10 @@ import { callout, comboBadge, setHud, esc } from '../core/ui.js';
 import { Game } from '../core/game.js';
 
 const GRAVITY = -26;
+// How long a button press stays valid while the fighter is locked in recovery.
+const INPUT_BUFFER_FRAMES = 7;
+// Damage scaling by position in the current combo (hit 1 is unscaled).
+const COMBO_SCALING = [1, 0.9, 0.8, 0.7, 0.6];
 const STAGE_HALF = 8.4;
 const FPS = 60;
 
@@ -103,7 +107,8 @@ export class FighterGame extends Game {
       state: 'idle', stateT: 0,
       attack: null, moveId: null, attackFrame: 0, hitCount: 0, hitCool: 0,
       stun: 0, invuln: 0, intentCrouch: false, blocking: false,
-      combo: 0, comboTimer: 0, totalHits: 0, damageDealt: 0,
+      bufferedAttack: null, attackBlocked: false,
+      combo: 0, comboTimer: 0, totalHits: 0, damageDealt: 0, counters: 0,
       pose: A.poseIdle(0, side),
       animT: 0, walkPhase: 0,
       aiTimer: 0, aiAction: 'approach', aiAttack: null, aiBlockT: 0,
@@ -129,6 +134,8 @@ export class FighterGame extends Game {
       f.invuln = 0;
       f.combo = 0;
       f.comboTimer = 0;
+      f.bufferedAttack = null;
+      f.attackBlocked = false;
       f.facing = i === 0 ? 1 : -1;
       f.pose = A.poseIdle(0, i);
       f.rig.root.rotation.x = 0;
@@ -179,6 +186,10 @@ export class FighterGame extends Game {
         this._resolvePush(dt);
         this._updateProjectiles(dt);
         this._checkTimer();
+      } else {
+        // Hitstop freezes the world, not the player's fingers. Keep recording
+        // presses so cancels and combos stay responsive through the freeze.
+        this._bufferPlayerInput();
       }
     } else if (this.phase === 'roundEnd') {
       this.phaseT += dt;
@@ -219,6 +230,8 @@ export class FighterGame extends Game {
       if (Math.abs(opp.x - f.x) > 0.25) f.facing = want;
     }
 
+    if (f.bufferedAttack && --f.bufferedAttack.ttl <= 0) f.bufferedAttack = null;
+
     const intent = this._readIntent(f, opp, dt);
     f.intent = intent;
     f.intentCrouch = !!intent.crouch && f.y <= 0.001;
@@ -252,42 +265,53 @@ export class FighterGame extends Game {
     const back = -facing;
     const dirX = input.x;
     const backPressed = dirX === back;
+    const grounded = f.y <= 0.001;
     const canAct = f.state !== 'attack' && f.stun <= 0;
     const intent = {
       moveX: canAct ? dirX : 0,
-      crouch: input.isDown('down') && f.y <= 0.001,
-      jump: input.wasPressed('up') && f.y <= 0.001 && canAct,
-      block: backPressed && f.y <= 0.001,
+      crouch: input.isDown('down') && grounded,
+      jump: input.wasPressed('up') && grounded && canAct,
+      block: backPressed && grounded,
       attack: null,
     };
 
-    if (!canAct) return intent;
+    // Buffer presses even while locked (recovery, blockstun) so follow-ups and
+    // special-cancels feel responsive instead of requiring frame-perfect input.
+    const pressed = this._readAttackInput(f, grounded, intent.crouch);
+    if (pressed) {
+      f.bufferedAttack = { id: pressed, ttl: INPUT_BUFFER_FRAMES };
+      if (canAct) intent.attack = pressed;
+    }
+    return intent;
+  }
 
-    const grounded = f.y <= 0.001;
+  /** Resolve the current button press into a move id (motions win over normals). */
+  _readAttackInput(f, grounded, crouching) {
+    const input = this.input;
+    const facing = f.facing;
     const air = !grounded;
     const motionWindow = 360;
 
-    // Motion specials (checked before normals so a buffered motion wins).
     if (input.wasPressed('punch')) {
-      if (input.matchMotion([2, 3, 6], facing, motionWindow)) intent.attack = 'projectile';
-      else if (input.matchMotion([6, 2, 3], facing, motionWindow)) intent.attack = 'uppercut';
-      else if (air) intent.attack = 'airPunch';
-      else if (intent.crouch) intent.attack = 'jab';
-      else intent.attack = 'jab';
-    } else if (input.wasPressed('kick')) {
-      if (input.matchMotion([2, 1, 4], facing, motionWindow)) intent.attack = 'rush';
-      else if (air) intent.attack = 'airKick';
-      else if (intent.crouch) intent.attack = 'sweep';
-      else intent.attack = 'kick';
-    } else if (input.wasPressed('heavy')) {
-      if (f.meter >= 100 && input.matchMotion([2, 3, 6, 2, 3, 6], facing, 520)) intent.attack = 'super';
-      else if (input.matchMotion([4, 1, 2, 3, 6], facing, 420)) intent.attack = 'dash';
-      else intent.attack = 'strong';
-    } else if (input.wasPressed('special')) {
-      // Accessibility shortcut: fires the super when charged, otherwise a fireball.
-      intent.attack = f.meter >= 100 ? 'super' : 'projectile';
+      if (input.matchMotion([2, 3, 6], facing, motionWindow)) return 'projectile';
+      if (input.matchMotion([6, 2, 3], facing, motionWindow)) return 'uppercut';
+      return air ? 'airPunch' : 'jab';
     }
-    return intent;
+    if (input.wasPressed('kick')) {
+      if (input.matchMotion([2, 1, 4], facing, motionWindow)) return 'rush';
+      if (air) return 'airKick';
+      return crouching ? 'sweep' : 'kick';
+    }
+    if (input.wasPressed('heavy')) {
+      if (f.meter >= 100 && input.matchMotion([2, 3, 6, 2, 3, 6], facing, 520)) return 'super';
+      if (input.matchMotion([4, 1, 2, 3, 6], facing, 420)) return 'dash';
+      return 'strong';
+    }
+    if (input.wasPressed('special')) {
+      // Accessibility shortcut: super when charged, otherwise a fireball.
+      return f.meter >= 100 ? 'super' : 'projectile';
+    }
+    return null;
   }
 
   _aiIntent(f, opp, dt) {
@@ -320,6 +344,22 @@ export class FighterGame extends Game {
     f.aiTimer = diff.react * rand(0.65, 1.35);
     const intent = { moveX: 0, crouch: false, jump: false, block: false, attack: null };
     const r = Math.random();
+
+    // Anti-air: an opponent hanging above you is a free uppercut.
+    if (opp.y > 0.35 && dist < 2.4 && f.specialCd <= 0 && Math.random() < 0.55 + diff.react * 0.4) {
+      f.aiAttack = 'uppercut';
+      f.specialCd = 1.5;
+      return intent;
+    }
+
+    // Punish: if the opponent is stuck in recovery, take the free hit.
+    const oppMove = opp.state === 'attack' ? opp.attack : null;
+    const oppRecovering = !!oppMove && opp.attackFrame > oppMove.startup + oppMove.active;
+    if (oppRecovering && dist < 2.8) {
+      f.aiAttack = dist < 1.9 ? 'strong' : 'dash';
+      f.aiAction = 'hold';
+      return intent;
+    }
     const style = f.def.ai;
     const lowHp = f.hp / f.maxHp < 0.32;
 
@@ -367,7 +407,9 @@ export class FighterGame extends Game {
   _applyIntent(f, opp, intent, dt) {
     const speed = f.def.mods.walkSpeed;
     if (f.state === 'attack') {
-      // Attacks keep their own momentum; only gravity applies.
+      // Attacks keep their own momentum, but a connected hit can be cancelled
+      // into a special (the core of every Street Fighter combo).
+      this._trySpecialCancel(f);
       return;
     }
 
@@ -381,19 +423,40 @@ export class FighterGame extends Game {
     const accel = f.y > 0.001 ? 3.2 : 14;
     f.vx = damp(f.vx, target, accel, dt);
 
-    if (intent.attack) {
-      const moveId = intent.attack;
-      const move = f.def.moveset[moveId];
-      if (move) {
-        if (move.superMove && f.meter < 100) return;
-        if (move.air && f.y <= 0.05) return;
-        if (!move.air && f.y > 0.05 && !move.superMove) {
-          // Allow only air normals in the air.
-          if (moveId !== 'airPunch' && moveId !== 'airKick') return;
-        }
-        this._startAttack(f, moveId, move);
-      }
-    }
+    // A fresh press wins; otherwise a press buffered during recovery is used.
+    const wanted = intent.attack || (f.bufferedAttack && f.bufferedAttack.ttl > 0 ? f.bufferedAttack.id : null);
+    if (!wanted) return;
+    const move = f.def.moveset[wanted];
+    if (!move) return;
+    if (move.superMove && f.meter < 100) return;
+    if (move.air && f.y <= 0.05) return;
+    if (!move.air && f.y > 0.05) return;
+    this._startAttack(f, wanted, move);
+    f.bufferedAttack = null;
+  }
+
+  /** Record a press while the simulation is frozen (hitstop). */
+  _bufferPlayerInput() {
+    if (!this.opts.humanPlays) return;
+    const player = this.opts.playerSide === 0 ? this.p1 : this.p2;
+    if (!player || player.state === 'ko') return;
+    const pressed = this._readAttackInput(player, player.y <= 0.001, player.intentCrouch);
+    if (pressed) player.bufferedAttack = { id: pressed, ttl: INPUT_BUFFER_FRAMES };
+  }
+
+  /** Normal -> special/super cancel. Only legal once the normal has connected. */
+  _trySpecialCancel(f) {
+    const current = f.attack;
+    const buffer = f.bufferedAttack;
+    if (!current || current.superMove || current.air) return;
+    if (!buffer || buffer.ttl <= 0) return;
+    if (f.hitCount <= 0 && !f.attackBlocked) return;
+    if (f.attackFrame <= current.startup) return;
+    const next = f.def.moveset[buffer.id];
+    if (!next || !(next.special || next.superMove)) return;
+    if (next.superMove && f.meter < 100) return;
+    this._startAttack(f, buffer.id, next);
+    f.bufferedAttack = null;
   }
 
   _startAttack(f, moveId, move) {
@@ -403,6 +466,7 @@ export class FighterGame extends Game {
     f.attackFrame = 0;
     f.hitCount = 0;
     f.hitCool = 0;
+    f.attackBlocked = false;
     f.stateT = 0;
     if (move.superMove) {
       f.meter = 0;
@@ -477,6 +541,7 @@ export class FighterGame extends Game {
       this.audio.sfx('block');
       this.fx.burst(impact, '#bfe6ff', { count: 6, power: 3.2, size: 0.8, life: 0.22 });
       this.fx.shock(impact, '#bfe6ff', { scale: 0.5, life: 0.2 });
+      attacker.attackBlocked = true;
       this.hitstop = 0.045;
       this.engine.shake(0.09, 0.1);
       if (chip > 0) this.flashScreen = 0.4;
@@ -484,16 +549,27 @@ export class FighterGame extends Game {
       return;
     }
 
-    const raw = move.damage * (isCpu ? diff.dmg : 1) / defender.def.mods.defenseMul;
+    // Counter-hit: catching the opponent during startup hits harder and stuns longer.
+    const counterHit = defender.state === 'attack' && defender.attack &&
+      defender.attackFrame <= defender.attack.startup;
+    // Damage scaling keeps long strings from deleting a health bar.
+    const scaling = COMBO_SCALING[Math.min(COMBO_SCALING.length - 1, attacker.combo)];
+    const raw = move.damage * (isCpu ? diff.dmg : 1) * scaling * (counterHit ? 1.15 : 1) / defender.def.mods.defenseMul;
     const dmg = Math.max(1, Math.round(raw));
     defender.hp = Math.max(0, defender.hp - dmg);
-    defender.stun = (move.hitstun / FPS) * (defender.def.ai === 'boss' ? 0.92 : 1);
+    defender.stun = (move.hitstun / FPS) * (counterHit ? 1.3 : 1) * (defender.def.ai === 'boss' ? 0.92 : 1);
     defender.vx = attacker.facing * move.knockback;
     defender.rig.setFlash(1);
     attacker.meter = Math.min(100, attacker.meter + move.meter);
     defender.meter = Math.min(100, defender.meter + move.meter * 0.55);
     attacker.damageDealt += dmg;
     attacker.totalHits++;
+    if (counterHit) {
+      attacker.counters++;
+      if (attacker.side === this.opts.playerSide) {
+        callout('COUNTER!', { color: '#ffd166', small: true, time: 700 });
+      }
+    }
 
     if (move.launches || move.knockdown) {
       defender.vy = move.launches ? 7.2 : 4.4;
@@ -510,7 +586,7 @@ export class FighterGame extends Game {
     this.audio.sfx(move.superMove ? 'super' : move.sfx === 'heavy' ? 'heavy' : 'hit');
     this.fx.burst(impact, move.superMove ? '#ff2e93' : '#ffd166', { count: move.superMove ? 26 : 12, power: move.superMove ? 9 : 5.5, size: move.superMove ? 1.5 : 1, life: 0.5 });
     this.fx.shock(impact, move.superMove ? '#ff2e93' : '#fff3c4', { scale: move.superMove ? 1.7 : 1, life: 0.28 });
-    this.hitstop = move.superMove ? 0.16 : move.damage > 10 ? 0.085 : 0.055;
+    this.hitstop = (move.superMove ? 0.16 : move.damage > 10 ? 0.085 : 0.055) + (counterHit ? 0.03 : 0);
     this.engine.shake(move.superMove ? 0.55 : move.damage > 10 ? 0.32 : 0.16, 0.2);
     this.flashScreen = move.superMove ? 1 : 0.55;
 

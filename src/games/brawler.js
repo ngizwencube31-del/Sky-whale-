@@ -74,7 +74,7 @@ export class BrawlerGame extends Game {
       x: -1, z: -1, y: 0, vy: 0, vx: 0, facing: 1,
       hp: 120, maxHp: 120, state: 'idle', pose: A.poseIdle(0), animT: 0,
       attack: null, frame: 0, hasHit: false, stun: 0, invuln: 0,
-      walkT: 0,
+      dodge: 0, dodgeCd: 0, walkT: 0,
     };
     this.camera = this.engine.camera;
     this.camera.position.set(0, 3.8, 9.6);
@@ -106,6 +106,7 @@ export class BrawlerGame extends Game {
           <span class="hint"><kbd>K</kbd> kick</span>
           <span class="hint"><kbd>L</kbd> heavy</span>
           <span class="hint"><kbd>SPACE</kbd> jump</span>
+          <span class="hint"><kbd>SHIFT</kbd> dodge</span>
         </div>
         <div id="br-combo"></div>
       </div>
@@ -196,6 +197,8 @@ export class BrawlerGame extends Game {
     const input = this.input;
     p.animT += dt;
     if (p.invuln > 0) p.invuln -= dt;
+    if (p.dodge > 0) p.dodge -= dt;
+    if (p.dodgeCd > 0) p.dodgeCd -= dt;
     if (p.stun > 0) { p.stun -= dt; p.state = 'hit'; }
     else if (p.attack) {
       p.frame++;
@@ -208,10 +211,25 @@ export class BrawlerGame extends Game {
         p.attack = null;
         p.state = 'idle';
       }
+    } else if (p.dodge > 0) {
+      // Backstep: committed movement with invulnerability frames.
+      p.x = clamp(p.x + p.vx * dt, X_MIN, X_MAX);
+      p.state = 'walk';
     } else {
       const moveX = input.x;
       const moveZ = input.y;
       const speed = 5.4;
+
+      if (input.wasPressed('drift') && p.dodgeCd <= 0) {
+        p.dodge = 0.26;
+        p.dodgeCd = 0.9;
+        p.invuln = 0.3;
+        p.vx = -p.facing * 11;
+        p.state = 'walk';
+        this.audio.sfx('dash');
+        this.fx.burst(new THREE.Vector3(p.x, 0.4, p.z), '#22e6ff', { count: 6, power: 2.4, size: 0.7, life: 0.25 });
+        return;
+      }
       p.vx = damp(p.vx, moveX * speed, 14, dt);
       p.x = clamp(p.x + p.vx * dt, X_MIN, X_MAX);
       p.z = clamp(p.z + moveZ * speed * 0.7 * dt, LANE_MIN, LANE_MAX);
@@ -264,8 +282,19 @@ export class BrawlerGame extends Game {
       if (dx < -0.3 || dx > move.reach) continue;
       if (Math.abs(e.z - p.z) > 1.05) continue;
       p.hasHit = true;
-      const dmg = Math.round(move.damage * this.def.mods.powerMul);
+      // Later hits in a string do less damage, so mashing is not optimal.
+      const scaling = Math.max(0.55, 1 - this.combo * 0.06);
+      const dmg = Math.round(move.damage * this.def.mods.powerMul * scaling);
       e.hp -= dmg;
+      if (e.boss && !e.enraged && e.hp <= e.maxHp * 0.5) {
+        e.enraged = true;
+        e.speed *= 1.3;
+        e.damage = Math.round(e.damage * 1.2);
+        e.rig.setFlash(1);
+        callout('BERSERK', { color: '#ff2e93', time: 1000 });
+        this.audio.sfx('super');
+        this.engine.shake(0.4, 0.3);
+      }
       e.stun = 0.34;
       e.attack = null;
       e.rig.setFlash(1);
@@ -371,6 +400,9 @@ export class BrawlerGame extends Game {
       if (e.attackCd <= 0 && Math.abs(dx) < e.reach && Math.abs(dz) < 0.8) {
         e.attack = PLAYER_MOVES.jab;
         e.frame = 0;
+        // Telegraph: a flash and a ring at the feet so the swing is readable.
+        e.rig.setFlash(0.5);
+        this.fx.shock(new THREE.Vector3(e.x, 0.08, e.z), '#ff2e93', { scale: 0.4, life: 0.3 });
         this.audio.sfx('whiff');
       }
     }

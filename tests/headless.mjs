@@ -125,41 +125,103 @@ const tick = (game, input, n, onTick) => {
 };
 
 // -------------------------------------------------------------------- fighter
-run('fighter: boots, fights, reports', () => {
+/** Mount a fight with the CPU brain switched off, so mechanics are testable. */
+function combatLab(opts = {}) {
   const input = fakeInput();
-  const app = { input, audio, save: { data: { difficulty: 1 } } };
-  let ended = null;
+  const app = { input, audio, save: { data: {} } };
   const game = new FighterGame(app, {
-    p1: 'ryu', p2: 'ken', stage: 'castle', difficulty: 1,
-    title: 'TEST', onEnd: (r) => { ended = r; },
+    p1: 'ryu', p2: 'ken', stage: 'castle', difficulty: 1, onEnd: noop, ...opts,
   });
   game.mount(fakeEngine());
+  game._aiIntent = () => ({ moveX: 0, crouch: false, jump: false, block: false, attack: null });
+  for (let i = 0; i < 70; i++) { game.update(DT); input.endFrame(); } // skip the intro
+  game.p1.x = -0.6; game.p2.x = 0.7;
+  return { game, input };
+}
+
+run('fighter: mounts, lands hits, reports state', () => {
+  const { game, input } = combatLab();
+  if (game.phase !== 'fight') throw new Error(`phase should be fight, got ${game.phase}`);
   const startHp = game.p2.hp;
-  tick(game, input, 900, (i) => {
-    if (i % 24 === 0) { input.press('light'); }
-    if (i % 24 === 3) { input.press('heavy'); }
-    if (i % 90 < 30) input.press('right'); else input.release('right');
-  });
-  if (!Number.isFinite(game.p1.hp)) throw new Error('player hp went NaN');
-  if (game.p2.hp === startHp) throw new Error('no damage was dealt to the CPU in 15s');
-  if (!['intro', 'fight', 'roundEnd', 'ko', 'matchEnd'].includes(game.phase)) throw new Error(`bad phase ${game.phase}`);
+  input.press('punch');
+  tick(game, input, 30);
+  if (game.p2.hp >= startHp) throw new Error('jab did not connect in range');
+  if (game.p1.totalHits < 1) throw new Error('hit counter did not move');
+  if (!Number.isFinite(game.p1.hp) || !Number.isFinite(game.p2.x)) throw new Error('simulation produced NaN');
   game.pause(); game.resume(); game.unmount();
-  if (ended !== null) throw new Error('onEnd fired unexpectedly');
 });
 
 run('fighter: KO ends the round', () => {
-  const input = fakeInput();
-  const app = { input, audio, save: { data: {} } };
-  const game = new FighterGame(app, { p1: 'akuma', p2: 'ryu', stage: 'storm', difficulty: 0, onEnd: noop });
-  game.mount(fakeEngine());
-  input.press('right');
-  tick(game, input, 600, (i) => {
-    if (i === 40) game.p2.hp = 1;          // one clean hit should finish it
-    if (i % 12 === 0) input.press('heavy'); // keep swinging
-  });
-  if (game.wins[0] < 1 && game.phase !== 'roundEnd' && game.phase !== 'matchEnd') {
-    throw new Error(`KO never registered (phase ${game.phase}, wins ${game.wins})`);
-  }
+  const { game, input } = combatLab({ p1: 'akuma', p2: 'ryu' });
+  game.p2.hp = 1;
+  let ended = false;
+  game.opts.onEnd = () => { ended = true; };
+  input.press('kick');
+  tick(game, input, 90);
+  if (game.wins[0] < 1 && !ended) throw new Error(`KO never registered (phase ${game.phase}, wins ${game.wins})`);
+  game.unmount();
+});
+
+run('fighter: attack buffer survives recovery', () => {
+  const { game, input } = combatLab();
+  const p1 = game.p1;
+  game.p2.x = -6; game.p2.hp = 999; // keep it out of the way
+  const move = p1.def.moveset.strong;
+  game._startAttack(p1, 'strong', move);
+  p1.attackFrame = move.startup + move.active + move.recovery - 3;
+  input.press('kick');
+  tick(game, input, 12);
+  if (p1.moveId !== 'kick') throw new Error(`buffered kick did not start (moveId ${p1.moveId})`);
+  game.unmount();
+});
+
+run('fighter: special cancels a connected normal', () => {
+  const { game, input } = combatLab();
+  const p1 = game.p1;
+  p1.meter = 100;
+  const jab = p1.def.moveset.jab;
+  game._startAttack(p1, 'jab', jab);
+  p1.attackFrame = jab.startup;
+  tick(game, input, 3);
+  if (p1.hitCount < 1) throw new Error('setup jab did not connect');
+  input.press('special');
+  tick(game, input, 3);
+  if (p1.moveId !== 'super') throw new Error(`cancel did not fire (moveId ${p1.moveId})`);
+  if (p1.meter !== 0) throw new Error('super did not spend the meter');
+  game.unmount();
+});
+
+run('fighter: counter-hits and combo scaling', () => {
+  const { game } = combatLab();
+  const p1 = game.p1, p2 = game.p2;
+  const jab = p1.def.moveset.jab;
+
+  p2.state = 'attack';
+  p2.attack = p2.def.moveset.strong;
+  p2.attackFrame = 1;                     // still in startup
+  p2.blocking = false;
+  let hp = p2.hp;
+  game._applyHit(p1, p2, jab);
+  if (p1.counters !== 1) throw new Error('counter-hit was not detected');
+  const counterDamage = hp - p2.hp;
+
+  // Reset and land a clean (non-counter) first hit for comparison.
+  p1.counters = 0; p1.combo = 0; p2.state = 'idle'; p2.attack = null; p2.hp = 100;
+  hp = p2.hp;
+  game._applyHit(p1, p2, jab);
+  const baseDamage = hp - p2.hp;
+  if (counterDamage <= baseDamage) throw new Error(`counter (${counterDamage}) should beat base (${baseDamage})`);
+
+  // Second hit of a combo is scaled down (use a big move so rounding is visible).
+  const strong = p1.def.moveset.strong;
+  p1.combo = 0; p2.hp = 200; p2.maxHp = 200;
+  game._applyHit(p1, p2, strong);
+  const first = 200 - p2.hp;
+  const secondBefore = p2.hp;
+  p2.state = 'idle'; p2.attack = null;
+  game._applyHit(p1, p2, strong);
+  const second = secondBefore - p2.hp;
+  if (second >= first) throw new Error(`combo scaling missing (${first} then ${second})`);
   game.unmount();
 });
 
@@ -193,6 +255,37 @@ run('kart: counts down, drives, laps', () => {
   game.pause(); game.resume(); game.unmount();
 });
 
+run('kart: start boost and rival item use', () => {
+  const input = fakeInput();
+  const app = { input, audio, save: { data: { lastFighter: 'ryu' } } };
+  const game = new KartGame(app, { track: 'sunset', laps: 2, difficulty: 2, onEnd: noop });
+  game.mount(fakeEngine());
+  input.press('up');
+  tick(game, input, 60 * 4);
+  if (game.phase !== 'race') throw new Error(`phase stuck at ${game.phase}`);
+  if (!(game.player.boost > 0)) throw new Error('holding throttle at GO did not grant a start boost');
+
+  const rival = game.rivals[0];
+  const box = game.boxes[0];
+  box.active = true;
+  box.mesh.visible = true;
+  box.respawn = 0;
+  rival.item = 'none';
+  rival.itemT = 0;
+  // `u` is derived from `dist`, so reposition via the authoritative value.
+  rival.dist = box.u * game.track.length;
+  rival.u = box.u;
+  rival.prevU = box.u;
+  rival.lateral = box.lateral;
+  tick(game, input, 3);
+  if (rival.item === 'none') throw new Error('rival did not collect an item box');
+  rival.itemT = 0;
+  tick(game, input, 2);
+  if (rival.item !== 'none') throw new Error('rival never used the item it picked up');
+  if (!Number.isFinite(game.playerPosition)) throw new Error('positions broke');
+  game.unmount();
+});
+
 // -------------------------------------------------------------------- brawler
 run('brawler: spawns, fights, waves', () => {
   const input = fakeInput();
@@ -215,6 +308,26 @@ run('brawler: spawns, fights, waves', () => {
   tick(game, input, 60 * 3);
   if (game.wave < 2) throw new Error(`wave did not advance (${game.wave})`);
   game.pause(); game.resume(); game.unmount();
+});
+
+run('brawler: dodge grants invulnerability on cooldown', () => {
+  const input = fakeInput();
+  const app = { input, audio, save: { data: { lastFighter: 'ryu' } } };
+  const game = new BrawlerGame(app, { fighter: 'ryu', difficulty: 1, onEnd: noop });
+  game.mount(fakeEngine());
+  game.enemies.length = 0;
+  game.spawnQueue.length = 0;
+  tick(game, input, 90);                 // clear the intro
+  if (game.phase !== 'fight') throw new Error(`phase stuck at ${game.phase}`);
+  const hp = game.player.hp;
+  input.press('drift');
+  game.update(DT);
+  input.endFrame();
+  if (game.player.invuln <= 0) throw new Error('dodge did not grant i-frames');
+  game._hurtPlayer(10);
+  if (game.player.hp !== hp) throw new Error('took damage during dodge i-frames');
+  if (game.player.dodgeCd <= 0) throw new Error('dodge cooldown not started');
+  game.unmount();
 });
 
 // ---------------------------------------------------------- input edge clock
