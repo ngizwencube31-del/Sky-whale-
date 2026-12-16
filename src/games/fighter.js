@@ -22,8 +22,8 @@ export class FighterGame {
   constructor(app, opts = {}) {
     this.app = app;
     this.opts = {
-      p1: 'kael',
-      p2: 'riko',
+      p1: 'ryu',
+      p2: 'ken',
       stage: 'storm',
       difficulty: 1,
       roundsToWin: 2,

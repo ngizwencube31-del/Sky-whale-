@@ -65,6 +65,8 @@ const { FighterGame } = await import('../src/games/fighter.js');
 const { KartGame } = await import('../src/games/kart.js');
 const { BrawlerGame } = await import('../src/games/brawler.js');
 const { fighterById } = await import('../src/data/fighters.js');
+const { TitleScene } = await import('../src/screens/title.js');
+const { HubScene } = await import('../src/screens/hub.js');
 
 // ---------------------------------------------------------------- fake services
 function fakeInput() {
@@ -209,6 +211,43 @@ run('brawler: spawns, fights, waves', () => {
   tick(game, input, 60 * 3);
   if (game.wave < 2) throw new Error(`wave did not advance (${game.wave})`);
   game.pause(); game.resume(); game.unmount();
+});
+
+// -------------------------------------------------------------- title and hub
+run('title: builds the 3D backdrop', () => {
+  const app = { audio, input: fakeInput(), save: { data: { lastFighter: 'ryu' } } };
+  const scene = new TitleScene(app);
+  scene.mount(fakeEngine());
+  for (let i = 0; i < 180; i++) scene.update(DT);
+  if (!scene.fighters.length) throw new Error('no poster fighters');
+  if (!Number.isFinite(scene.whale.position.y)) throw new Error('whale position NaN');
+  scene.unmount();
+});
+
+run('hub: lobby builds and stations are reachable', () => {
+  const input = fakeInput();
+  const app = { audio, input, save: { data: { lastFighter: 'chunli' } } };
+  let entered = null;
+  const hub = new HubScene(app, { fighter: 'chunli', onStation: (id) => { entered = id; } });
+  hub.mount(fakeEngine());
+  if (!hub.lobby.stations.length) throw new Error('no stations in the lobby');
+  const ids = hub.lobby.stations.map((s) => s.id);
+  for (const want of ['fighter', 'kart', 'brawler', 'tournament']) {
+    if (!ids.includes(want)) throw new Error(`missing station: ${want}`);
+  }
+  // Walk for a bit, then stand on a cabinet and interact.
+  input.press('up');
+  for (let i = 0; i < 120; i++) { hub.update(DT); input.endFrame(); }
+  input.release('up');
+  const target = hub.lobby.stations.find((s) => s.id === 'fighter');
+  hub.player.x = target.position.x;
+  hub.player.z = target.position.z;
+  hub.cooldown = 0;
+  input.press('action');
+  hub.update(DT);
+  input.endFrame();
+  if (entered !== 'fighter') throw new Error(`interaction did not fire (got ${entered})`);
+  hub.unmount();
 });
 
 // ---------------------------------------------------------------------- report

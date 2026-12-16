@@ -354,11 +354,11 @@ export class KartGame {
       dist: u * this.track.length,
       def, model, rig, index,
       u, lateral: index === 0 ? 0 : (index % 2 ? 0.45 : -0.45),
-      speed: 0, maxSpeed: 32 + (index === 0 ? 2 : this.opts.difficulty * 1.6),
+      speed: 0, maxSpeed: index === 0 ? 32 : 34 + this.opts.difficulty * 1.5,
       drift: false, driftCharge: 0, boost: 0, spin: 0,
       lap: 1, prevU: u, item: 'none', finished: false,
       time: 0, lapTimes: [], bestLap: Infinity,
-      cpuSkill: index === 0 ? 1 : 0.9 - this.opts.difficulty * 0.02 + index * 0.012,
+      cpuSkill: index === 0 ? 1 : 0.88 + this.opts.difficulty * 0.02 + index * 0.008,
     };
   }
 
@@ -515,7 +515,10 @@ export class KartGame {
       // Follow a racing line with a slow sine wander and a bit of rubber banding.
       const wantedLateral = Math.sin((k.u + k.index * 0.17) * Math.PI * 4) * 0.55;
       k.lateral = damp(k.lateral, wantedLateral, 1.2, dt);
-      const target = k.maxSpeed * k.cpuSkill * (this.opts.difficulty >= 2 ? 1.04 : 1);
+      // Light rubber-banding keeps the pack together without feeling scripted.
+      const gap = (this.player.lap + this.player.u) - (k.lap + k.u);
+      const rubber = gap > 0.12 ? 1.05 : gap < -0.12 ? 0.96 : 1;
+      const target = k.maxSpeed * k.cpuSkill * rubber;
       k.speed = damp(k.speed, target, 2.4, dt);
       if (k.boost > 0) { k.boost -= dt; k.speed += 18 * dt; }
       this._propel(k, dt);

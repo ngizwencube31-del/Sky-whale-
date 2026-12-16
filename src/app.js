@@ -457,7 +457,7 @@ export class App {
         <div class="badge">ARCADE CLEAR</div>
         <div class="verdict">${def.name}</div>
         <div class="line">${lines[0]}</div>
-        <p class="lede" style="max-width:640px;margin:18px auto 0;font-size:15px">${lines[1]}</p>
+        <p class="lede" style="max-width:640px;margin:18px auto 0;font-size:15px">${lines[1] || ''}</p>
         <div class="scoreboard">
           <div><div class="k">Fights</div><div class="v">${run.matches.length}</div></div>
           <div><div class="k">Reward</div><div class="v">+300 ¢</div></div>
@@ -501,11 +501,15 @@ export class App {
       this.save.write();
       this.engine && this.audio.playMusic(iWon ? 'victory' : 'menu');
       const myDef = fighterById(t.playerId);
+      const lossRound = t.rounds.findIndex((round) => round.some((m) => {
+        const side = m.a.isPlayer ? 'a' : m.b.isPlayer ? 'b' : null;
+        return side && m.winner && m.winner !== side;
+      }));
       return this._menu(`
         <div class="screen dim"><div class="center results">
           <div class="badge">${iWon ? 'TOURNAMENT WON' : 'TOURNAMENT OVER'}</div>
           <div class="verdict ${iWon ? '' : 'loss'}">${t.champion.name}</div>
-          <div class="line">Champion · ${myDef.name} ${iWon ? 'takes the belt' : `placed ${t.round + 1}`}</div>
+          <div class="line">Champion · ${myDef.name} ${iWon ? 'takes the belt' : `out in the ${ROUND_NAMES[lossRound] || 'bracket'}`}</div>
           <div class="scoreboard">
             <div><div class="k">Champion</div><div class="v">${t.champion.name}</div></div>
             <div><div class="k">Reward</div><div class="v">${iWon ? '+500 ¢' : '0 ¢'}</div></div>
