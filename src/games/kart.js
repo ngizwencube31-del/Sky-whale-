@@ -3,9 +3,19 @@ import { buildCharacter } from '../render/character.js';
 import { poseSit, applyPose } from '../render/anim.js';
 import { clamp, damp, rand, lerp } from '../core/engine.js';
 import { fighterById } from '../data/fighters.js';
-import { setHud, clearHud, callout, toast } from '../core/ui.js';
+import { setHud, callout, toast } from '../core/ui.js';
+import { Game } from '../core/game.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
+// Scratch vectors: the kart updates sample the track ~20x per frame and must
+// not allocate. Results are consumed immediately by the caller.
+const _p = new THREE.Vector3();
+const _tan = new THREE.Vector3();
+const _side = new THREE.Vector3();
+const _out = new THREE.Vector3();
+const _back = new THREE.Vector3();
+const _look = new THREE.Vector3();
+const _tanV = new THREE.Vector3();
 const ITEM_ICONS = { mushroom: '🍄', shell: '🐚', banana: '🍌', none: '—' };
 
 const TRACKS = {
@@ -199,7 +209,6 @@ function buildTrack(def) {
   stripeTex.colorSpace = THREE.SRGBColorSpace;
   const startP = curve.getPointAt(0);
   const startTan = curve.getTangentAt(0).normalize();
-  const startSide = new THREE.Vector3().crossVectors(startTan, UP).normalize();
   const start = new THREE.Mesh(new THREE.PlaneGeometry(def.halfWidth * 2, 3), new THREE.MeshBasicMaterial({ map: stripeTex, toneMapped: false }));
   start.position.copy(startP).setY(startP.y + 0.06);
   start.rotation.x = -Math.PI / 2;
@@ -260,9 +269,9 @@ function buildKart(def, color) {
   return { group: kart, wheels, flames };
 }
 
-export class KartGame {
+export class KartGame extends Game {
   constructor(app, opts = {}) {
-    this.app = app;
+    super(app, opts);
     this.opts = {
       track: 'skyway',
       laps: 3,
@@ -271,7 +280,7 @@ export class KartGame {
       onEnd: null,
       ...opts,
     };
-    this.paused = false;
+    this.musicTrack = 'kart';
     this.t = 0;
     this.phase = 'countdown';
     this.countdown = 3.2;
@@ -280,12 +289,7 @@ export class KartGame {
     this.effects = [];
   }
 
-  mount(engine) {
-    this.engine = engine;
-    this.scene = new THREE.Scene();
-    this.input = this.app.input;
-    this.audio = this.app.audio;
-
+  build() {
     const def = TRACKS[this.opts.track] || TRACKS.skyway;
     this.def = def;
     this.scene.fog = new THREE.Fog(def.sky[1], 60, 190);
@@ -333,8 +337,7 @@ export class KartGame {
     this.bestLap = Infinity;
     this.lapStart = 0;
     this.lastCount = 4;
-    this.camera = engine.camera;
-    this.audio.playMusic('kart');
+    this.camera = this.engine.camera;
     this._buildHud();
     this._updateCamera(0, true);
   }
@@ -395,8 +398,7 @@ export class KartGame {
     };
   }
 
-  update(dt) {
-    if (this.paused) return;
+  step(dt) {
     this.t += dt;
 
     if (this.phase === 'countdown') {
@@ -605,11 +607,12 @@ export class KartGame {
     this.items = this.items.filter((it) => it.life > 0);
   }
 
-  _pointAt(u, lateralFloat, yOff = 0) {
-    const p = this.track.curve.getPointAt(u);
-    const tan = this.track.curve.getTangentAt(u).normalize();
-    const side = new THREE.Vector3().crossVectors(tan, UP).normalize();
-    return new THREE.Vector3(p.x, p.y + yOff, p.z).addScaledVector(side, lateralFloat);
+  /** Sample a world position on the track. Writes into a shared scratch vector. */
+  _pointAt(u, lateralFloat, yOff = 0, out = _out) {
+    const p = this.track.curve.getPointAt(u, _p);
+    const tan = this.track.curve.getTangentAt(u, _tan).normalize();
+    _side.crossVectors(tan, UP).normalize();
+    return out.set(p.x, p.y + yOff, p.z).addScaledVector(_side, lateralFloat);
   }
 
   _updatePositions() {
@@ -625,7 +628,7 @@ export class KartGame {
       const half = this.track.def.halfWidth;
       const pos = this._pointAt(k.u, k.lateral * half * 0.86, 0);
       k.model.group.position.copy(pos);
-      const tan = this.track.curve.getTangentAt(k.u).normalize();
+      const tan = this.track.curve.getTangentAt(k.u, _tanV).normalize();
       k.model.group.rotation.y = Math.atan2(tan.x, tan.z);
       // Bank into corners / drift
       k.model.group.rotation.z = damp(k.model.group.rotation.z, (k.drift ? -k.lateral * 0.18 : 0), 6, dt);
@@ -657,12 +660,12 @@ export class KartGame {
     const k = this.player;
     const cam = this.camera;
     const pos = this._pointAt(k.u, k.lateral * this.track.def.halfWidth * 0.86, 0);
-    const tan = this.track.curve.getTangentAt(k.u).normalize();
-    const back = pos.clone().addScaledVector(tan, -8.5).add(new THREE.Vector3(0, 3.6, 0));
-    if (snap) cam.position.copy(back);
-    else cam.position.lerp(back, 1 - Math.exp(-6 * dt));
-    const look = pos.clone().addScaledVector(tan, 6).add(new THREE.Vector3(0, 1.4, 0));
-    cam.lookAt(look);
+    const tan = this.track.curve.getTangentAt(k.u, _tan).normalize();
+    _back.copy(pos).addScaledVector(tan, -8.5).y += 3.6;
+    if (snap) cam.position.copy(_back);
+    else cam.position.lerp(_back, 1 - Math.exp(-6 * dt));
+    _look.copy(pos).addScaledVector(tan, 6).y += 1.4;
+    cam.lookAt(_look);
     cam.fov = lerp(cam.fov, 58 + Math.min(14, Math.abs(k.speed) * 0.35), 1 - Math.exp(-3 * dt));
     cam.updateProjectionMatrix();
   }
@@ -696,17 +699,11 @@ export class KartGame {
     callout(this.playerPosition === 1 ? 'FINISH! 1ST' : `FINISH · P${this.playerPosition}`, {
       color: this.playerPosition === 1 ? '#7dff6b' : '#ffffff', time: 1600,
     });
-    setTimeout(() => this.opts.onEnd?.(res), 1600);
+    this.after(1.6, () => this.opts.onEnd?.(res));
   }
 
-  resize() {}
-
-  pause() { this.paused = true; this.audio.stopMusic(); }
-  resume() { this.paused = false; this.audio.playMusic('kart'); }
-
-  unmount() {
-    clearHud();
-    this.audio.stopMusic();
-    this.engine.scene.clear();
+  teardown() {
+    this.items.length = 0;
+    this.boxes.length = 0;
   }
 }

@@ -64,7 +64,11 @@ globalThis.setTimeout = (fn) => { globalThis.__pending = fn; return 0; };
 const { FighterGame } = await import('../src/games/fighter.js');
 const { KartGame } = await import('../src/games/kart.js');
 const { BrawlerGame } = await import('../src/games/brawler.js');
-const { fighterById } = await import('../src/data/fighters.js');
+const { Input } = await import('../src/core/input.js');
+const { Game } = await import('../src/core/game.js');
+const { disposeScene } = await import('../src/core/dispose.js');
+const { mat } = await import('../src/core/engine.js');
+const { save } = await import('../src/core/save.js');
 const { TitleScene } = await import('../src/screens/title.js');
 const { HubScene } = await import('../src/screens/hub.js');
 
@@ -211,6 +215,104 @@ run('brawler: spawns, fights, waves', () => {
   tick(game, input, 60 * 3);
   if (game.wave < 2) throw new Error(`wave did not advance (${game.wave})`);
   game.pause(); game.resume(); game.unmount();
+});
+
+// ---------------------------------------------------------- input edge clock
+run('input: presses are one-shot per tick', () => {
+  const input = new Input();
+  const key = (code) => ({ code, preventDefault: noop, metaKey: false, ctrlKey: false, altKey: false });
+  input._onKeyDown(key('KeyJ'));
+  if (!input.wasPressed('punch')) throw new Error('keydown was not registered');
+  if (!input.isDown('punch')) throw new Error('keydown did not latch the key');
+  input._onKeyDown(key('KeyJ'));           // OS key repeat must be ignored
+  input.endTick();
+  if (input.wasPressed('punch')) throw new Error('press edge survived endTick');
+  if (!input.isDown('punch')) throw new Error('endTick cleared a held key');
+  input._onKeyDown(key('KeyJ'));           // fresh press after release
+  input._onKeyUp(key('KeyJ'));
+  input._onKeyDown(key('KeyJ'));
+  if (!input.wasPressed('punch')) throw new Error('re-press was swallowed');
+  input.endTick();
+  if (input.x !== 0) throw new Error('axis should be neutral');
+  input.destroy();
+});
+
+// --------------------------------------------------------- lifecycle + timers
+run('game: timers pause, fire and die with the screen', () => {
+  class Probe extends Game {
+    build() { this.steps = 0; }
+    step(dt) { this.steps += dt; }
+  }
+  const probe = new Probe({ input: fakeInput(), audio }, {});
+  probe.mount(fakeEngine());
+  let fired = 0;
+  probe.after(0.5, () => { fired++; });
+  tick(probe, null, 24);                 // 0.4s
+  if (fired !== 0) throw new Error('timer fired early');
+  probe.pause();
+  tick(probe, null, 120);                // paused time must not count
+  if (fired !== 0) throw new Error('timer advanced while paused');
+  probe.resume();
+  tick(probe, null, 12);                 // 0.2s more
+  if (fired !== 1) throw new Error(`timer did not fire after resume (${fired})`);
+  let late = 0;
+  probe.after(0.5, () => { late++; });
+  probe.unmount();
+  if (!probe._disposed) throw new Error('unmount did not dispose the game');
+  probe.update(DT);
+  if (late !== 0) throw new Error('timer survived teardown');
+});
+
+run('dispose: frees owned GPU resources but keeps shared ones', () => {
+  const scene = new THREE.Scene();
+  const sharedMaterial = mat('#123456');
+  let sharedDisposed = false;
+  const original = sharedMaterial.dispose.bind(sharedMaterial);
+  sharedMaterial.dispose = () => { sharedDisposed = true; original(); };
+  const ownedGeo = new THREE.BoxGeometry(1, 1, 1);
+  const ownedMat = new THREE.MeshStandardMaterial();
+  let ownedDisposed = false;
+  ownedMat.dispose = () => { ownedDisposed = true; };
+  scene.add(new THREE.Mesh(ownedGeo, ownedMat));
+  scene.add(new THREE.Mesh(ownedGeo, sharedMaterial));
+  disposeScene(scene);
+  if (!ownedDisposed) throw new Error('owned material was not released');
+  if (sharedDisposed) throw new Error('shared material was released');
+  if (scene.children.length) throw new Error('disposeScene left children behind');
+  sharedMaterial.dispose = original;
+});
+
+// ------------------------------------------------------------------ save file
+run('save: corrupt, partial and legacy payloads degrade safely', () => {
+  localStorage.setItem(save.key, '{not json');
+  const fresh = save.load();
+  if (fresh.coins !== 0 || fresh.lastFighter !== 'ryu') throw new Error('corrupt save did not fall back to defaults');
+
+  localStorage.setItem(save.key, JSON.stringify({
+    coins: 'lots',                 // wrong type -> default
+    kart: { wins: 4 },             // partial object -> merge
+    lastFighter: 'guile',
+    mystery: true,                 // unknown key -> dropped
+  }));
+  const partial = save.load();
+  if (partial.coins !== 0) throw new Error('bad coin type was accepted');
+  if (partial.kart.wins !== 4) throw new Error('partial section was not preserved');
+  if (partial.kart.races !== 0) throw new Error('missing defaults were not restored');
+  if (partial.lastFighter !== 'guile') throw new Error('valid value was rejected');
+  if ('mystery' in partial) throw new Error('unknown key leaked into the save');
+  if (partial.version !== save.version) throw new Error('save version was not stamped');
+
+  localStorage.setItem(save.key, JSON.stringify({ version: 1, coins: 12, story: { chapter: 3 } }));
+  const legacy = save.load();
+  if (legacy.coins !== 12) throw new Error('migrated save lost coins');
+  if ('story' in legacy) throw new Error('legacy story section survived migration');
+  if (!legacy.tournament || legacy.tournament.snapshot !== null) throw new Error('tournament section was not migrated');
+
+  save.data.coins = 10;
+  save.addCoins(-50);
+  if (save.data.coins !== 0) throw new Error('coins went negative');
+  save.addCoins(NaN);
+  if (!Number.isFinite(save.data.coins)) throw new Error('NaN coins were persisted');
 });
 
 // -------------------------------------------------------------- title and hub

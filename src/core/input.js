@@ -72,11 +72,15 @@ export class Input {
     };
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
-    window.addEventListener('blur', () => {
+    this._onBlur = () => {
+      // Losing focus must not leave a key latched or a press pending.
       this.held.clear();
+      this.pressed.clear();
+      this.released.clear();
       this.axis.x = 0;
       this.axis.y = 0;
-    });
+    };
+    window.addEventListener('blur', this._onBlur);
     window.addEventListener('gamepadconnected', (e) => { this.padIndex = e.gamepad.index; });
     window.addEventListener('gamepaddisconnected', () => { this.padIndex = null; });
   }
@@ -197,5 +201,10 @@ export class Input {
   destroy() {
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
+    window.removeEventListener('blur', this._onBlur);
+    this.listeners.clear();
+    this.held.clear();
+    this.pressed.clear();
+    this.released.clear();
   }
 }

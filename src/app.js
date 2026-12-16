@@ -24,8 +24,11 @@ export class App {
     this.canvas = document.getElementById('game');
     save.load();
     this.save = save;
-    this.engine = new Engine(this.canvas);
+    // Input is created first: the engine drives it once per simulation step.
     this.input = new Input();
+    this.engine = new Engine(this.canvas, { input: this.input });
+    this.engine.onContextLost = () => UI.toast('Graphics context lost — reload the page', 6000);
+    this.engine.setQuality(save.data.settings.quality);
     this.audio = new AudioEngine(save.data.settings);
     this.audio.setMuted(!!save.data.settings.mute);
 
@@ -40,10 +43,24 @@ export class App {
     this._bindGlobal();
   }
 
+  /** Release everything the app owns (used by tests and hot reload). */
+  dispose() {
+    this._clearKey();
+    this.engine.dispose();
+    this.input.destroy();
+    this.audio.destroy();
+    this.currentGame = null;
+    this.gameFactory = null;
+  }
+
   // ------------------------------------------------------------------ bootstrap
   boot() {
     this.engine.start();
     this.showTitle();
+    // Never leave a fight running behind a background tab.
+    this._onHidden = () => this.pauseIfPlaying();
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.pauseIfPlaying(); });
+    window.addEventListener('blur', this._onHidden);
     const bootEl = document.getElementById('boot');
     if (bootEl) setTimeout(() => bootEl.classList.add('hide'), 420);
 
@@ -76,6 +93,12 @@ export class App {
     else el.requestFullscreen?.().catch(() => UI.toast('Fullscreen blocked by browser', 1400));
   }
 
+  /** Used when the tab loses focus: open the pause sheet instead of dying. */
+  pauseIfPlaying() {
+    const game = this.currentGame;
+    if (game && !game.paused && this.view !== 'results' && this.view !== 'ending') this.togglePause();
+  }
+
   onEscape() {
     if (this.currentGame) { this.togglePause(); return; }
     if (this.view !== 'title') { this.audio.sfx('back'); this.showTitle(); }
@@ -99,13 +122,44 @@ export class App {
     if (!this.audio.current) this.audio.playMusic('menu');
     const root = UI.setScreen(html);
     UI.bindActions(root, handlers);
-    if (primary) {
-      this._keyHandler = (e) => {
-        if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); primary(); }
-      };
-      window.addEventListener('keydown', this._keyHandler);
-    }
+    this._bindMenuKeys(root, primary);
     return root;
+  }
+
+  /**
+   * Keyboard navigation for every menu: arrows/WASD move focus, Enter activates
+   * the focused button (falling back to the screen's primary action).
+   */
+  _bindMenuKeys(root, primary) {
+    const buttons = () => Array.from(root.querySelectorAll('button:not([disabled])'));
+    let index = Math.max(0, buttons().findIndex((b) => b.classList.contains('primary')));
+    const focusAt = (i) => {
+      const list = buttons();
+      if (!list.length) return;
+      index = (i + list.length) % list.length;
+      list[index]?.focus({ preventScroll: true });
+    };
+    this._keyHandler = (e) => {
+      switch (e.code) {
+        case 'ArrowDown': case 'KeyS': e.preventDefault(); focusAt(index + 1); break;
+        case 'ArrowUp': case 'KeyW': e.preventDefault(); focusAt(index - 1); break;
+        case 'Enter': case 'NumpadEnter': {
+          const active = document.activeElement;
+          if (active && active.tagName === 'BUTTON' && root.contains(active)) {
+            e.preventDefault();
+            active.click();
+          } else if (primary) {
+            e.preventDefault();
+            primary();
+          }
+          break;
+        }
+        default: break;
+      }
+    };
+    window.addEventListener('keydown', this._keyHandler);
+    // Put the cursor on the main action so Enter works immediately.
+    if (buttons().length) buttons()[index]?.focus({ preventScroll: true });
   }
 
   backdrop() {
@@ -446,7 +500,9 @@ export class App {
     this.currentGame = null;
     this.backdrop();
     this.audio.playMusic('victory');
-    this.save.data.story.completed = true;
+    this.save.data.fighter.bestStreak = Math.max(
+      this.save.data.fighter.bestStreak || 0, this.ladder?.matches.length || 0,
+    );
     this.save.addCoins(300);
     this.save.write();
     const run = this.ladder;
@@ -858,14 +914,15 @@ export class App {
         mute: () => { s.mute = !s.mute; this.audio.setMuted(s.mute); this.save.write(); render(); },
         quality: (el) => {
           s.quality = el.dataset.id;
-          this.engine.renderer.setPixelRatio(s.quality === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-          this.save.write(); render();
+          this.engine.setQuality(s.quality);
+          this.save.write();
+          render();
         },
         controls: () => this.showControls(),
         reset: () => {
           if (!confirm('Erase coins, tournament and arcade progress?')) return;
           this.save.reset();
-          this.engine.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          this.engine.setQuality(this.save.data.settings.quality);
           UI.toast('Progress reset', 1400);
           render();
         },

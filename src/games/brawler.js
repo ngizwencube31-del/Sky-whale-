@@ -5,7 +5,8 @@ import * as A from '../render/anim.js';
 import { FX } from '../render/fx.js';
 import { fighterById } from '../data/fighters.js';
 import { clamp, damp, rand } from '../core/engine.js';
-import { setHud, clearHud, callout, toast } from '../core/ui.js';
+import { setHud, callout, toast } from '../core/ui.js';
+import { Game } from '../core/game.js';
 
 const LANE_MIN = -3.4;
 const LANE_MAX = 1.2;
@@ -42,11 +43,11 @@ const PLAYER_MOVES = {
   special: { startup: 9, active: 8, recovery: 18, damage: 24, reach: 2.2, knock: 4.4, anim: 'spinKick' },
 };
 
-export class BrawlerGame {
+export class BrawlerGame extends Game {
   constructor(app, opts = {}) {
-    this.app = app;
+    super(app, opts);
     this.opts = { fighter: 'ryu', difficulty: 1, onEnd: null, ...opts };
-    this.paused = false;
+    this.musicTrack = 'brawl';
     this.t = 0;
     this.phase = 'intro';
     this.wave = 0;
@@ -61,12 +62,7 @@ export class BrawlerGame {
     this.comboTimer = 0;
   }
 
-  mount(engine) {
-    this.engine = engine;
-    this.scene = new THREE.Scene();
-    this.input = this.app.input;
-    this.audio = this.app.audio;
-
+  build() {
     this.stage = buildStreet();
     this.scene.add(this.stage.group);
     this.fx = new FX(this.scene, { max: 60 });
@@ -80,11 +76,10 @@ export class BrawlerGame {
       attack: null, frame: 0, hasHit: false, stun: 0, invuln: 0,
       walkT: 0,
     };
-    this.camera = engine.camera;
+    this.camera = this.engine.camera;
     this.camera.position.set(0, 3.8, 9.6);
     this.camera.lookAt(0, 1.4, -1);
 
-    this.audio.playMusic('brawl');
     this._buildHud();
     this._startWave(1);
     callout('STREET BRAWL', { color: '#7dff6b', time: 1300 });
@@ -161,8 +156,7 @@ export class BrawlerGame {
     this.fx.burst(new THREE.Vector3(x, 1, z), '#7dff6b', { count: 8, power: 3, size: 0.7, life: 0.3 });
   }
 
-  update(dt) {
-    if (this.paused) return;
+  step(dt) {
     this.t += dt;
     this.stage.update(dt, this.t);
     this.fx.update(dt);
@@ -429,9 +423,9 @@ export class BrawlerGame {
     this.audio.stopMusic();
     this.audio.sfx('ko');
     callout('KNOCKED OUT', { color: '#ff2e93', time: 1400 });
-    setTimeout(() => this.opts.onEnd?.({
+    this.after(1.5, () => this.opts.onEnd?.({
       cleared: false, score: this.score, wavesCleared: Math.max(0, this.wave - 1), stage: 1,
-    }), 1500);
+    }));
   }
 
   _checkWave(dt) {
@@ -446,9 +440,9 @@ export class BrawlerGame {
       this.audio.sfx('win');
       this.score += 2000;
       callout('STAGE CLEAR', { color: '#7dff6b', time: 1600 });
-      setTimeout(() => this.opts.onEnd?.({
+      this.after(1.7, () => this.opts.onEnd?.({
         cleared: true, score: this.score, wavesCleared: this.maxWaves, stage: 1,
-      }), 1700);
+      }));
     } else {
       this._startWave(this.wave + 1);
     }
@@ -510,16 +504,11 @@ export class BrawlerGame {
     this.hud.combo.innerHTML = this.combo >= 2 ? `<span class="badge">${this.combo} HIT COMBO</span>` : '';
   }
 
-  resize() {}
-  pause() { this.paused = true; this.audio.stopMusic(); }
-  resume() { this.paused = false; this.audio.playMusic('brawl'); }
-
-  unmount() {
+  teardown() {
     this.fx?.dispose();
     this.rig?.dispose();
-    for (const e of this.enemies) e.rig.dispose();
-    clearHud();
-    this.audio.stopMusic();
-    this.engine.scene.clear();
+    for (const e of this.enemies) e.rig?.dispose();
+    this.enemies.length = 0;
+    this.pickups.length = 0;
   }
 }

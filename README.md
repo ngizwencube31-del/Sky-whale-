@@ -11,8 +11,13 @@ Built with **Three.js** + **Vite**, no backend, no external assets, ~180 kB gzip
 npm install
 npm run dev      # http://localhost:5173
 npm run build    # static build in dist/ (works offline from a USB stick)
-npm test         # logic + headless game simulation tests
+npm test         # logic + headless game-simulation tests
+npm run lint     # ESLint
+npm run check    # lint + tests + production build (what CI runs)
 ```
+
+Menus are keyboard-navigable (`↑`/`↓` or `W`/`S` to move, `Enter` to select) and the
+graphics preset in Settings drops resolution and shadows for weaker machines.
 
 ---
 
@@ -85,15 +90,16 @@ Gamepads are auto-detected (standard mapping). The hub is walkable: `WASD` to mo
 
 ```text
 index.html              app shell: canvas, HUD layer, menu layer, boot screen
-src/main.js             entry point
+src/main.js             entry point + crash banner
 src/app.js              router: title, hub, selects, VS card, results, pause
-src/core/               engine (fixed-step loop), input, Web Audio synth, DOM UI, save
+src/core/               engine, input, game lifecycle, Web Audio synth, UI, save, disposal
 src/render/             character rig, pose library, stages, particles/impact FX
 src/data/fighters.js    roster, frame data, stages
 src/games/              fighter.js, kart.js, brawler.js
 src/systems/            tournament bracket, arcade ladder + endings
 src/screens/            animated title scene, walkable 3D hub
 tests/                  smoke tests (logic) and headless game simulation
+ARCHITECTURE.md         loop, lifecycle, resource ownership, testing strategy
 ```
 
 ### Tests
@@ -102,8 +108,11 @@ tests/                  smoke tests (logic) and headless game simulation
 
 * `tests/smoke.mjs` — roster/frame-data validation, ladder and bracket simulation
   (60 seeded tournaments), rig and pose sanity, FX pooling, balance spread.
-* `tests/headless.mjs` — mounts all three games against a stubbed DOM and steps their
-  simulations for thousands of frames, asserting hits, laps, waves and KOs actually happen.
+* `tests/headless.mjs` — mounts all three games (plus the title and hub) against a stubbed
+  DOM and steps their simulations for thousands of frames, asserting input edges, pause-safe
+  timers, save migration, GPU disposal, and that hits, laps, waves and KOs actually happen.
+
+See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the loop, lifecycle contract and resource rules.
 
 ---
 

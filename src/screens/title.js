@@ -4,6 +4,7 @@ import { buildWhale, makeParticles } from '../render/stages.js';
 import { buildCharacter } from '../render/character.js';
 import * as A from '../render/anim.js';
 import { FIGHTERS } from '../data/fighters.js';
+import { disposeScene } from '../core/dispose.js';
 
 /** Living title backdrop: the whale mascot, three silhouetted fighters, embers. */
 export class TitleScene {
@@ -97,6 +98,6 @@ export class TitleScene {
   unmount() {
     this.fighters.forEach((f) => f.rig.dispose());
     this.audio?.stopMusic?.();
-    this.scene.clear();
+    disposeScene(this.scene);
   }
 }

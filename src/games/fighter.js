@@ -5,7 +5,8 @@ import { buildFightStage } from '../render/stages.js';
 import { fighterById, stageById } from '../data/fighters.js';
 import { FX } from '../render/fx.js';
 import { clamp, damp, lerp, rand } from '../core/engine.js';
-import { callout, comboBadge, setHud, clearHud, esc } from '../core/ui.js';
+import { callout, comboBadge, setHud, esc } from '../core/ui.js';
+import { Game } from '../core/game.js';
 
 const GRAVITY = -26;
 const STAGE_HALF = 8.4;
@@ -18,9 +19,9 @@ const DIFFICULTY = [
   { name: 'Legend', react: 0.09, block: 0.9, aggression: 1, special: 0.6, dmg: 1.22 },
 ];
 
-export class FighterGame {
+export class FighterGame extends Game {
   constructor(app, opts = {}) {
-    this.app = app;
+    super(app, opts);
     this.opts = {
       p1: 'ryu',
       p2: 'ken',
@@ -35,7 +36,7 @@ export class FighterGame {
       onEnd: null,
       ...opts,
     };
-    this.paused = false;
+    this.musicTrack = 'fight';
     this.tick = 0;
     this.phase = 'intro';
     this.phaseT = 0;
@@ -46,23 +47,20 @@ export class FighterGame {
     this.projectiles = [];
     this.slowmo = 0;
     this.camFocus = null;
+    this._camTarget = new THREE.Vector3();
+    this._camLook = new THREE.Vector3();
     this.finished = false;
     this.flashScreen = 0;
   }
 
   // ------------------------------------------------------------------ lifecycle
-  mount(engine) {
-    this.engine = engine;
-    this.scene = new THREE.Scene();
-    this.input = this.app.input;
-    this.audio = this.app.audio;
-
+  build() {
     const stageDef = stageById(this.opts.stage);
     this.stageDef = stageDef;
     this.stage = buildFightStage(stageDef);
     this.scene.add(this.stage.group);
 
-    this.camera = engine.camera;
+    this.camera = this.engine.camera;
     this.camera.position.set(0, 2.6, 7.4);
     this.camera.lookAt(0, 1.2, 0);
 
@@ -74,12 +72,10 @@ export class FighterGame {
     this.fx = new FX(this.scene, { max: 90 });
     this._buildHud();
     this._resetRound(true);
-
-    this.audio.playMusic('fight');
     this._announceRound();
   }
 
-  unmount() {
+  teardown() {
     this.fx?.dispose();
     this.p1?.rig.dispose();
     this.p2?.rig.dispose();
@@ -88,13 +84,11 @@ export class FighterGame {
       pr.mesh.geometry?.dispose?.();
       pr.mesh.material?.dispose?.();
     }
-    clearHud();
+    this.projectiles.length = 0;
     this.engine.timeScale = 1;
-    this.engine.scene.clear();
-    this.audio.stopMusic();
   }
 
-  resize() { /* camera handled by engine */ }
+  onResume() { this.engine.timeScale = 1; }
 
   _makeFighter(def, side) {
     const rig = buildCharacter(def);
@@ -146,12 +140,11 @@ export class FighterGame {
   _announceRound() {
     this.audio.sfx('countdown');
     callout(`ROUND ${this.round}`, { color: '#ffffff', time: 900 });
-    setTimeout(() => { if (this.phase === 'intro') this.audio.sfx('go'); }, 620);
+    this.after(0.62, () => { if (this.phase === 'intro') this.audio.sfx('go'); });
   }
 
   // ---------------------------------------------------------------- fixed step
-  update(dt) {
-    if (this.paused) return;
+  step(dt) {
     this.tick++;
     const frozen = this.hitstop > 0;
 
@@ -700,7 +693,7 @@ export class FighterGame {
         winner.stateT = 0;
       }
       if (!timeUp && winner.hp === winner.maxHp) {
-        setTimeout(() => callout('PERFECT!', { color: '#7dff6b', small: true, time: 1000 }), 500);
+        this.after(0.5, () => callout('PERFECT!', { color: '#7dff6b', small: true, time: 1000 }));
       }
     }
     this._updateHud(true);
@@ -746,7 +739,7 @@ export class FighterGame {
         hits: this.p1.totalHits,
       },
     };
-    setTimeout(() => this.opts.onEnd?.(result), 1900);
+    this.after(1.9, () => this.opts.onEnd?.(result));
   }
 
   // ------------------------------------------------------------------ visuals
@@ -832,10 +825,8 @@ export class FighterGame {
       height += 0.3;
     }
 
-    const target = new THREE.Vector3(lookX, height, dist);
-    this.camera.position.lerp(target, 1 - Math.exp(-5 * dt));
-    const look = new THREE.Vector3(lookX * 0.9, 1.15 + Math.max(a.y, b.y) * 0.2, 0);
-    this.camera.lookAt(look);
+    this.camera.position.lerp(this._camTarget.set(lookX, height, dist), 1 - Math.exp(-5 * dt));
+    this.camera.lookAt(this._camLook.set(lookX * 0.9, 1.15 + Math.max(a.y, b.y) * 0.2, 0));
   }
 
   // ---------------------------------------------------------------------- HUD
@@ -931,13 +922,6 @@ export class FighterGame {
     if (this.hud.flash) this.hud.flash.style.opacity = String(this.flashScreen * 0.55);
   }
 
-  pause() {
-    this.paused = true;
-    this.audio.stopMusic();
-  }
-
-  resume() {
-    this.paused = false;
-    this.audio.playMusic('fight');
-  }
 }
+
+export default FighterGame;

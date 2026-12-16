@@ -8,8 +8,10 @@ import * as THREE from 'three';
  * happens once per animation frame.
  */
 export class Engine {
-  constructor(canvas) {
+  constructor(canvas, { input = null } = {}) {
     this.canvas = canvas;
+    this.input = input;
+    this.onContextLost = null;
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -17,6 +19,9 @@ export class Engine {
       alpha: false,
       stencil: false,
     });
+    this.quality = 'high';
+    // Respect the OS "reduce motion" setting for screen shake.
+    this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -45,6 +50,16 @@ export class Engine {
 
     this._onResize = () => this.resize();
     window.addEventListener('resize', this._onResize);
+
+    // A lost GPU context is unrecoverable for our purposes; surface it instead
+    // of freezing on a black canvas.
+    this._onContextLost = (event) => {
+      event.preventDefault();
+      this.stop();
+      this.onContextLost?.(event);
+    };
+    canvas.addEventListener('webglcontextlost', this._onContextLost, false);
+
     this.resize();
 
     this._loop = this._loop.bind(this);
@@ -68,9 +83,11 @@ export class Engine {
     this.screen = screen;
     this.acc = 0;
     this.timeScale = 1;
+    // The previous screen disposed its own scene; start from a clean one rather
+    // than reusing (and clearing) a dead object.
+    this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#05060f');
     this.scene.fog = new THREE.Fog('#05060f', 26, 84);
-    this.scene.clear();
     if (screen?.mount) screen.mount(this);
     // Screens build their own scene and hand it to the engine for rendering.
     if (screen?.scene) this.scene = screen.scene;
@@ -78,8 +95,29 @@ export class Engine {
   }
 
   shake(amount = 0.2, time = 0.18) {
+    if (this.reducedMotion) return;
     this._shake = Math.max(this._shake, amount);
     this._shakeTime = Math.max(this._shakeTime, time);
+  }
+
+  /**
+   * Render quality preset. Low drops the render resolution and shadows, which
+   * is the difference between 60 fps and 25 fps on integrated GPUs.
+   */
+  setQuality(level) {
+    this.quality = level === 'low' ? 'low' : 'high';
+    const ratio = this.quality === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.shadowMap.enabled = this.quality === 'high';
+    this.renderer.shadowMap.needsUpdate = true;
+    // Materials cache the shadow state, so force a recompile of what is loaded.
+    this.scene?.traverse?.((object) => {
+      const material = object.material;
+      if (!material) return;
+      const list = Array.isArray(material) ? material : [material];
+      for (const m of list) m.needsUpdate = true;
+    });
+    this.resize();
   }
 
   start() {
@@ -108,7 +146,11 @@ export class Engine {
     this.acc += scaled;
     let steps = 0;
     while (this.acc >= this.fixedStep && steps < 5) {
+      // Input edges are consumed exactly once per simulation step, so a key
+      // pressed between frames is seen by one tick and then cleared.
+      this.input?.pollGamepad?.();
       this.screen?.update?.(this.fixedStep);
+      this.input?.endTick?.();
       this.acc -= this.fixedStep;
       steps++;
     }
@@ -139,7 +181,9 @@ export class Engine {
 
   dispose() {
     window.removeEventListener('resize', this._onResize);
+    this.canvas.removeEventListener('webglcontextlost', this._onContextLost);
     this.stop();
+    this.screen?.unmount?.();
     this.renderer.dispose();
   }
 }
@@ -229,6 +273,16 @@ export function boxMesh(w, h, d, material, x = 0, y = 0, z = 0) {
   m.castShadow = true;
   m.receiveShadow = true;
   return m;
+}
+
+/**
+ * True for materials that come from the shared cache. Screens must not dispose
+ * these on teardown or the next screen renders with a dead material.
+ */
+export function isSharedMaterial(candidate) {
+  if (!candidate) return false;
+  for (const material of shared.mats.values()) if (material === candidate) return true;
+  return false;
 }
 
 export function rand(min, max) { return min + Math.random() * (max - min); }

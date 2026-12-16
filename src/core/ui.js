@@ -93,7 +93,7 @@ export function formatTime(seconds) {
 export function fmtLap(n, total = 3) { return `${Math.min(n, total)}/${total}`; }
 
 /** Vertical letterbox used for cutscenes. */
-export function cinema(on) {
+export function cinema(enabled) {
   document.getElementById('vignette').style.opacity = on ? '1' : '1';
   document.body.classList.toggle('cinema', on);
 }

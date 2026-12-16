@@ -12,6 +12,13 @@ import * as THREE from 'three';
 
 const geomCache = new Map();
 
+/** Cached geometries are shared by every rig; teardown must skip them. */
+export function isSharedGeometry(candidate) {
+  if (!candidate) return false;
+  for (const geometry of geomCache.values()) if (geometry === candidate) return true;
+  return false;
+}
+
 function capsuleGeo(radius, length) {
   const key = `c${radius.toFixed(3)}:${length.toFixed(3)}`;
   if (!geomCache.has(key)) geomCache.set(key, new THREE.CapsuleGeometry(radius, length, 4, 10));

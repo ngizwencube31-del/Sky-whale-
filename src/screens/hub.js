@@ -4,7 +4,8 @@ import { buildCharacter } from '../render/character.js';
 import * as A from '../render/anim.js';
 import { fighterById } from '../data/fighters.js';
 import { clamp, damp } from '../core/engine.js';
-import { setHud, clearHud, toast } from '../core/ui.js';
+import { setHud } from '../core/ui.js';
+import { disposeScene } from '../core/dispose.js';
 
 /** Walkable 3D arcade lobby. Walk up to a cabinet and press E / Space to play. */
 export class HubScene {
@@ -156,8 +157,7 @@ export class HubScene {
 
   unmount() {
     this.rig?.dispose();
-    clearHud();
-    this.engine.scene.clear();
     this.audio.stopMusic();
+    disposeScene(this.scene);
   }
 }

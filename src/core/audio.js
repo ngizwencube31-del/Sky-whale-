@@ -285,6 +285,17 @@ export class AudioEngine {
     osc.stop(time + dur + 0.03);
   }
 
+  /** Close the audio graph (tests, hot reload, teardown). */
+  destroy() {
+    this.stopMusic();
+    try { this.ctx?.close?.(); } catch { /* already closed */ }
+    this.ctx = null;
+    this.master = null;
+    this.musicBus = null;
+    this.sfxBus = null;
+    this.noiseBuffer = null;
+  }
+
   _noiseAt(time, dur, gain) {
     if (!this.ctx || !this.noiseBuffer) return;
     const src = this.ctx.createBufferSource();

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addLighting, boxMesh, mat, glowMat, rand, lerp } from '../core/engine.js';
+import {addLighting, boxMesh, mat, glowMat, rand} from '../core/engine.js';
 
 /* ------------------------------------------------------------------ helpers */
 
