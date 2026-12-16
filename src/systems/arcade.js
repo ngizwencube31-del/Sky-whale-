@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Arcade Mode: the Shadaloo tournament ladder.
  * Seven opponents, rising difficulty, classic arcade structure. Presentation is

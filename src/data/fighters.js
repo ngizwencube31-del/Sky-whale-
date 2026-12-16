@@ -6,9 +6,53 @@
  * Unofficial fan project. Street Fighter and all characters are © Capcom.
  */
 
+// @ts-check
+/**
+ * Frame data types. These mirror the fields `games/fighter.js` reads, so a
+ * typo in a move definition is a type error instead of a silent no-op.
+ *
+ * @typedef {Object} ProjectileSpec
+ * @property {number} speed   world units per second
+ * @property {number} damage
+ * @property {number} radius
+ * @property {number} life    seconds before it expires
+ * @property {string} color
+ * @property {boolean} [big]
+ *
+ * @typedef {Object} MoveData
+ * @property {string} id
+ * @property {string} name
+ * @property {string} anim
+ * @property {'high'|'mid'|'low'|'overhead'} level
+ * @property {string} sfx
+ * @property {number} startup   frames before the hitbox appears
+ * @property {number} active    frames the hitbox is live
+ * @property {number} recovery  frames of lag after it ends
+ * @property {number} damage
+ * @property {number} hitstun   frames
+ * @property {number} blockstun frames
+ * @property {number} reach     world units
+ * @property {number} yMin
+ * @property {number} yMax
+ * @property {number} knockback
+ * @property {number} pushBlock
+ * @property {number} meter     meter gained on hit
+ * @property {ProjectileSpec} [projectile]
+ * @property {boolean} [special]
+ * @property {boolean} [superMove]
+ * @property {boolean} [air]
+ * @property {boolean} [knockdown]
+ * @property {boolean} [launches]
+ * @property {number} [advance]
+ * @property {number} [hits]
+ * @property {boolean} [pierce]
+ * @property {number} [invulnStartup]
+ */
+
+/** @type {Record<string, MoveData>} */
 const BASE_MOVES = {
   jab: {
-    id: 'jab', name: 'Jab', anim: 'punch', level: 'mid1', sfx: 'hit',
+    id: 'jab', name: 'Jab', anim: 'punch', level: 'mid', sfx: 'hit',
     startup: 4, active: 3, recovery: 7, damage: 5, hitstun: 13, blockstun: 9,
     reach: 1.3, yMin: 0.85, yMax: 1.85, knockback: 1.6, pushBlock: 1.1, meter: 5,
   },

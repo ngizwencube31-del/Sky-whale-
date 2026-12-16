@@ -19,6 +19,8 @@ jobs:
       - run: npm ci
       - name: Lint
         run: npm run lint
+      - name: Type check (core domain logic)
+        run: npm run typecheck
       - name: Tests (logic + headless game simulation)
         run: npm test
       - name: Production build

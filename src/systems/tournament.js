@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Eight-entrant single-elimination tournament ladder.
  * Pure logic (no DOM) so it can be simulated, saved and unit-tested.

@@ -13,7 +13,8 @@ npm run dev      # http://localhost:5173
 npm run build    # static build in dist/ (works offline from a USB stick)
 npm test         # logic + headless game-simulation tests
 npm run lint     # ESLint
-npm run check    # lint + tests + production build (what CI runs)
+npm run typecheck  # tsc --checkJs over the domain logic (save, ladder, bracket)
+npm run check    # lint + types + tests + production build (what CI runs)
 ```
 
 Menus are keyboard-navigable (`↑`/`↓` or `W`/`S` to move, `Enter` to select) and the
@@ -106,6 +107,7 @@ ARCHITECTURE.md         loop, lifecycle, resource ownership, testing strategy
 
 `npm test` runs two suites:
 
+* `tsc` (JSDoc types) validates the roster frame data, save schema and bracket logic.
 * `tests/smoke.mjs` — roster/frame-data validation, ladder and bracket simulation
   (60 seeded tournaments), rig and pose sanity, FX pooling, balance spread.
 * `tests/headless.mjs` — mounts all three games (plus the title and hub) against a stubbed

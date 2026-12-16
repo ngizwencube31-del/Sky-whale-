@@ -89,6 +89,19 @@ older versions, then re-sanitises every field against `DEFAULTS`, which doubles
 as the schema. Unknown keys are dropped, wrong types fall back to defaults, and
 a corrupt payload degrades to a fresh save instead of throwing on boot.
 
+## Rendering pipeline
+
+The high quality preset renders through `EffectComposer` (render → UnrealBloom →
+OutputPass) so emissive trim, projectiles and neon stages bloom. The low preset
+skips the composer entirely and disables shadows; the passes follow whichever
+scene the active screen owns.
+
+## Types
+
+`npm run typecheck` runs `tsc` over the pure domain logic (save schema, ladder,
+bracket, roster frame data) using JSDoc typedefs. It is deliberately scoped: the
+goal is catching data and schema mistakes, not annotating three.js call sites.
+
 ## Tests
 
 Two suites run headless in Node — no browser or GPU required:
@@ -98,7 +111,7 @@ Two suites run headless in Node — no browser or GPU required:
 | `tests/smoke.mjs` | Roster/frame-data invariants, ladder + bracket simulation, rig/pose maths, FX pooling, balance spread |
 | `tests/headless.mjs` | Mounts the real games, title and hub against a stubbed DOM and steps them: input edges, simulation timers, save migration, resource disposal, hits, laps, waves and KOs |
 
-`npm run check` = lint + both suites + production build. GitHub Actions runs the
+`npm run check` = lint + typecheck + both suites + production build. GitHub Actions runs the
 same command on every push.
 
 ## Deliberate limits

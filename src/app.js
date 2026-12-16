@@ -305,9 +305,13 @@ export class App {
           <div class="coins">${this.save.data.coins} ¢</div>
         </div>
         <div class="center" style="justify-content:flex-start;overflow:auto;gap:16px">
-          <div style="text-align:center;max-width:720px">
+          <div style="text-align:center;max-width:760px">
             <h2 style="letter-spacing:.14em">CHOOSE YOUR FIGHTER</h2>
             <p class="lede" style="margin-top:6px">${lede}</p>
+            <p class="quote" style="margin-top:10px;color:${fighterById(sel.p1).colors.accent}">
+              “${fighterById(sel.p1).quote}”
+              <span style="color:#7f8db0">— ${fighterById(sel.p1).name}, ${fighterById(sel.p1).style}</span>
+            </p>
           </div>
           <div class="roster">${FIGHTERS.map(card).join('')}</div>
 
@@ -330,6 +334,8 @@ export class App {
         diff: (el) => { sel.difficulty = Number(el.dataset.id); this.audio.sfx('select'); render(); },
         start: () => this._launchFromSelect(mode, sel),
       }, () => this._launchFromSelect(mode, sel));
+      // Theme the screen with the highlighted fighter's accent colour.
+      root.style.setProperty('--accent', fighterById(sel.p1).colors.accent);
       return root;
     };
     render();
