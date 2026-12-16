@@ -1,0 +1,247 @@
+import * as THREE from 'three';
+
+/**
+ * Engine: renderer, scene, camera, fixed-timestep loop and screen routing.
+ *
+ * Simulation runs at a fixed 60 Hz so fighting-game frame data, kart physics
+ * and AI timing behave identically on 60/120/144 Hz displays. Rendering
+ * happens once per animation frame.
+ */
+export class Engine {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+      alpha: false,
+      stencil: false,
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+    if ('outputColorSpace' in this.renderer) this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color('#05060f');
+    this.scene.fog = new THREE.Fog('#05060f', 26, 84);
+
+    this.camera = new THREE.PerspectiveCamera(52, 1, 0.1, 400);
+    this.camera.position.set(0, 3.2, 8);
+
+    this.fixedStep = 1 / 60;
+    this.acc = 0;
+    this.last = 0;
+    this.maxFrame = 0.1;
+    this.timeScale = 1;
+    this.running = false;
+    this.screen = null;
+    this._shake = 0;
+    this._shakeTime = 0;
+    this.elapsed = 0;
+    this.fps = 60;
+
+    this._onResize = () => this.resize();
+    window.addEventListener('resize', this._onResize);
+    this.resize();
+
+    this._loop = this._loop.bind(this);
+  }
+
+  resize() {
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    // Widen the field of view a touch on portrait screens so both fighters fit.
+    this.camera.fov = this.camera.aspect < 1 ? 66 : 52;
+    this.camera.updateProjectionMatrix();
+    if (this.screen?.resize) this.screen.resize(w, h);
+  }
+
+  setScreen(screen) {
+    if (this.screen?.unmount) {
+      try { this.screen.unmount(); } catch (err) { console.error('unmount failed', err); }
+    }
+    this.screen = screen;
+    this.acc = 0;
+    this.timeScale = 1;
+    this.scene.background = new THREE.Color('#05060f');
+    this.scene.fog = new THREE.Fog('#05060f', 26, 84);
+    this.scene.clear();
+    if (screen?.mount) screen.mount(this);
+    // Screens build their own scene and hand it to the engine for rendering.
+    if (screen?.scene) this.scene = screen.scene;
+    if (this.screen?.resize) this.screen.resize(window.innerWidth, window.innerHeight);
+  }
+
+  shake(amount = 0.2, time = 0.18) {
+    this._shake = Math.max(this._shake, amount);
+    this._shakeTime = Math.max(this._shakeTime, time);
+  }
+
+  start() {
+    if (this.running) return;
+    this.running = true;
+    this.last = performance.now();
+    requestAnimationFrame(this._loop);
+  }
+
+  stop() {
+    this.running = false;
+  }
+
+  _loop(now) {
+    if (!this.running) return;
+    requestAnimationFrame(this._loop);
+
+    let delta = (now - this.last) / 1000;
+    this.last = now;
+    if (!Number.isFinite(delta)) delta = 0;
+    delta = Math.min(delta, this.maxFrame);
+    this.fps = this.fps * 0.92 + delta * 0.08;
+    this.elapsed += delta;
+
+    const scaled = delta * this.timeScale;
+    this.acc += scaled;
+    let steps = 0;
+    while (this.acc >= this.fixedStep && steps < 5) {
+      this.screen?.update?.(this.fixedStep);
+      this.acc -= this.fixedStep;
+      steps++;
+    }
+    if (steps === 5) this.acc = 0;
+
+    // Camera shake is applied around the screen's own camera work.
+    const cam = this.camera;
+    let sx = 0, sy = 0, sz = 0;
+    let shook = false;
+    if (this._shakeTime > 0) {
+      this._shakeTime -= delta;
+      const k = Math.max(0, this._shakeTime) * this._shake;
+      sx = (Math.random() - 0.5) * k;
+      sy = (Math.random() - 0.5) * k;
+      sz = (Math.random() - 0.5) * k * 0.4;
+      cam.position.x += sx; cam.position.y += sy; cam.position.z += sz;
+      shook = true;
+    }
+
+    this.renderer.render(this.scene, cam);
+
+    if (shook) {
+      cam.position.x -= sx; cam.position.y -= sy; cam.position.z -= sz;
+    }
+
+    this.screen?.render?.(delta);
+  }
+
+  dispose() {
+    window.removeEventListener('resize', this._onResize);
+    this.stop();
+    this.renderer.dispose();
+  }
+}
+
+/** Standard three-point arcade lighting used by every stage. */
+export function addLighting(scene, opts = {}) {
+  const {
+    hemi = ['#93c9ff', '#0a1030'],
+    hemiIntensity = 0.65,
+    sun = '#ffffff',
+    sunIntensity = 1.6,
+    sunPos = [6, 14, 8],
+    shadows = true,
+    rim = '#ff2e93',
+    rimIntensity = 1.2,
+  } = opts;
+
+  const h = new THREE.HemisphereLight(hemi[0], hemi[1], hemiIntensity);
+  scene.add(h);
+
+  const key = new THREE.DirectionalLight(sun, sunIntensity);
+  key.position.set(...sunPos);
+  key.castShadow = shadows;
+  if (shadows) {
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.camera.near = 1;
+    key.shadow.camera.far = 60;
+    key.shadow.camera.left = -18;
+    key.shadow.camera.right = 18;
+    key.shadow.camera.top = 18;
+    key.shadow.camera.bottom = -18;
+    key.shadow.bias = -0.0009;
+    key.shadow.normalBias = 0.035;
+  }
+  scene.add(key);
+
+  const back = new THREE.DirectionalLight(rim, rimIntensity);
+  back.position.set(-8, 6, -10);
+  scene.add(back);
+
+  return { hemi: h, key, rim: back };
+}
+
+/** Shared geometry/material caches keep the procedural cast cheap to build. */
+export const shared = {
+  box: new THREE.BoxGeometry(1, 1, 1),
+  sphere: new THREE.SphereGeometry(1, 16, 12),
+  cylinder: new THREE.CylinderGeometry(1, 1, 1, 12),
+  cone: new THREE.ConeGeometry(1, 1, 12),
+  capsule: new THREE.CapsuleGeometry(1, 1, 4, 10),
+  mats: new Map(),
+};
+
+export function mat(color, opts = {}) {
+  const key = color + JSON.stringify(opts);
+  if (shared.mats.has(key)) return shared.mats.get(key);
+  const m = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(color),
+    roughness: opts.roughness ?? 0.72,
+    metalness: opts.metalness ?? 0.05,
+    flatShading: opts.flat ?? true,
+    emissive: new THREE.Color(opts.emissive ?? '#000000'),
+    emissiveIntensity: opts.emissiveIntensity ?? 1,
+    transparent: opts.transparent ?? false,
+    opacity: opts.opacity ?? 1,
+    side: opts.side ?? THREE.FrontSide,
+  });
+  shared.mats.set(key, m);
+  return m;
+}
+
+/** A cheap glowing material for neon trim, projectiles and UI-in-world bits. */
+export function glowMat(color, intensity = 2.2) {
+  const key = `glow:${color}:${intensity}`;
+  if (shared.mats.has(key)) return shared.mats.get(key);
+  const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(color), toneMapped: false });
+  m.color.multiplyScalar(Math.min(intensity, 3));
+  shared.mats.set(key, m);
+  return m;
+}
+
+/** Adds a box mesh sized in world units. */
+export function boxMesh(w, h, d, material, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(shared.box, material);
+  m.scale.set(w, h, d);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+export function rand(min, max) { return min + Math.random() * (max - min); }
+export function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+export function lerp(a, b, t) { return a + (b - a) * t; }
+export function damp(a, b, lambda, dt) { return lerp(a, b, 1 - Math.exp(-lambda * dt)); }
+export function approach(a, b, step) { return a < b ? Math.min(a + step, b) : Math.max(a - step, b); }
+export function randPick(arr) { return arr[(Math.random() * arr.length) | 0]; }
+export function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = (Math.random() * (i + 1)) | 0;
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}

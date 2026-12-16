@@ -1,0 +1,16 @@
+# Dependencies / build output
+node_modules/
+dist/
+.vite/
+npm-debug.log*
+
+# Generated release artefacts (rebuild with scripts/ and src/builder/)
+*.iso
+*.zip
+skywhale-persistence.dat
+
+# OS cruft
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc

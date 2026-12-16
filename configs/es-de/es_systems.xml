@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SkyWhale Arcade — EmulationStation-DE System Definitions -->
+<systemList>
+  <!-- Arcade (Capcom CPS1/2/3, Midway, Namco, Sega 90s) -->
+  <system>
+    <name>arcade</name>
+    <fullname>Arcade Classics (1980s - 2000s)</fullname>
+    <path>/userdata/roms/arcade</path>
+    <extension>.zip .7z .fba</extension>
+    <command>retroarch -L /usr/lib/x86_64-linux-gnu/libretro/fbneo_libretro.so %ROM%</command>
+    <platform>arcade</platform>
+    <theme>arcade</theme>
+  </system>
+
+  <!-- SNK Neo Geo MVS / AES -->
+  <system>
+    <name>neogeo</name>
+    <fullname>SNK Neo Geo</fullname>
+    <path>/userdata/roms/neogeo</path>
+    <extension>.zip .7z .neo</extension>
+    <command>retroarch -L /usr/lib/x86_64-linux-gnu/libretro/fbneo_libretro.so %ROM%</command>
+    <platform>neogeo</platform>
+    <theme>neogeo</theme>
+  </system>
+
+  <!-- Super Nintendo Entertainment System (SNES) -->
+  <system>
+    <name>snes</name>
+    <fullname>Super Nintendo Entertainment System</fullname>
+    <path>/userdata/roms/snes</path>
+    <extension>.sfc .smc .zip .7z</extension>
+    <command>retroarch -L /usr/lib/x86_64-linux-gnu/libretro/snes9x_libretro.so %ROM%</command>
+    <platform>snes</platform>
+    <theme>snes</theme>
+  </system>
+
+  <!-- Nintendo 64 (N64) -->
+  <system>
+    <name>n64</name>
+    <fullname>Nintendo 64</fullname>
+    <path>/userdata/roms/n64</path>
+    <extension>.z64 .n64 .v64 .zip .7z</extension>
+    <command>retroarch -L /usr/lib/x86_64-linux-gnu/libretro/mupen64plus_next_libretro.so %ROM%</command>
+    <platform>n64</platform>
+    <theme>n64</theme>
+  </system>
+
+  <!-- Sony PlayStation 1 (PS1 / PSX) -->
+  <system>
+    <name>psx</name>
+    <fullname>Sony PlayStation</fullname>
+    <path>/userdata/roms/psx</path>
+    <extension>.chd .cue .bin .pbp .iso .m3u</extension>
+    <command>retroarch -L /usr/lib/x86_64-linux-gnu/libretro/duckstation_libretro.so %ROM%</command>
+    <platform>psx</platform>
+    <theme>psx</theme>
+  </system>
+
+  <!-- Sega Genesis / Mega Drive -->
+  <system>
+    <name>megadrive</name>
+    <fullname>Sega Genesis / Mega Drive</fullname>
+    <path>/userdata/roms/megadrive</path>
+    <extension>.md .bin .gen .smd .zip .7z</extension>
+    <command>retroarch -L /usr/lib/x86_64-linux-gnu/libretro/genesis_plus_gx_libretro.so %ROM%</command>
+    <platform>megadrive</platform>
+    <theme>megadrive</theme>
+  </system>
+
+  <!-- Game Boy Advance (GBA) -->
+  <system>
+    <name>gba</name>
+    <fullname>Nintendo Game Boy Advance</fullname>
+    <path>/userdata/roms/gba</path>
+    <extension>.gba .zip .7z</extension>
+    <command>retroarch -L /usr/lib/x86_64-linux-gnu/libretro/mgba_libretro.so %ROM%</command>
+    <platform>gba</platform>
+    <theme>gba</theme>
+  </system>
+
+  <!-- Game Boy Color (GBC) -->
+  <system>
+    <name>gbc</name>
+    <fullname>Nintendo Game Boy Color</fullname>
+    <path>/userdata/roms/gbc</path>
+    <extension>.gbc .zip .7z</extension>
+    <command>retroarch -L /usr/lib/x86_64-linux-gnu/libretro/gambatte_libretro.so %ROM%</command>
+    <platform>gbc</platform>
+    <theme>gbc</theme>
+  </system>
+
+  <!-- Nintendo Entertainment System (NES) -->
+  <system>
+    <name>nes</name>
+    <fullname>Nintendo Entertainment System</fullname>
+    <path>/userdata/roms/nes</path>
+    <extension>.nes .zip .7z</extension>
+    <command>retroarch -L /usr/lib/x86_64-linux-gnu/libretro/mesen_libretro.so %ROM%</command>
+    <platform>nes</platform>
+    <theme>nes</theme>
+  </system>
+
+  <!-- Sega Dreamcast -->
+  <system>
+    <name>dreamcast</name>
+    <fullname>Sega Dreamcast</fullname>
+    <path>/userdata/roms/dreamcast</path>
+    <extension>.chd .gdi .cdi .zip</extension>
+    <command>retroarch -L /usr/lib/x86_64-linux-gnu/libretro/flycast_libretro.so %ROM%</command>
+    <platform>dreamcast</platform>
+    <theme>dreamcast</theme>
+  </system>
+
+  <!-- Sony PlayStation Portable (PSP) -->
+  <system>
+    <name>psp</name>
+    <fullname>Sony PlayStation Portable</fullname>
+    <path>/userdata/roms/psp</path>
+    <extension>.iso .cso .pbp .chd</extension>
+    <command>retroarch -L /usr/lib/x86_64-linux-gnu/libretro/ppsspp_libretro.so %ROM%</command>
+    <platform>psp</platform>
+    <theme>psp</theme>
+  </system>
+
+  <!-- Native Free / Open Source Ports (SuperTuxKart, Doom, OpenTyrian, etc.) -->
+  <system>
+    <name>ports</name>
+    <fullname>Arcade Ports &amp; Open Source Games</fullname>
+    <path>/userdata/roms/ports</path>
+    <extension>.sh</extension>
+    <command>%ROM%</command>
+    <platform>pc</platform>
+    <theme>ports</theme>
+  </system>
+</systemList>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#05060f" />
+<title>SkyWhale Arcade — 3D Tournament Edition</title>
+<link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game" aria-label="SkyWhale Arcade game view"></canvas>
+    <div id="vignette" aria-hidden="true"></div>
+    <div id="scanlines" aria-hidden="true"></div>
+
+    <!-- In-game HUD (health bars, meters, timers). Built by the active game. -->
+    <div id="hud" aria-live="polite"></div>
+
+    <!-- Menus, dialogue, brackets, results. -->
+    <div id="ui"></div>
+
+    <div id="boot">
+      <div class="boot-mark">🐋</div>
+      <h1>SKYWHALE<span>ARCADE</span></h1>
+      <p class="boot-sub">3D TOURNAMENT EDITION · 2026</p>
+      <div class="boot-bar"><i></i></div>
+      <p class="boot-hint" id="boot-hint">Spinning up the engine…</p>
+    </div>
+
+    <noscript>
+      <div class="fs-fallback">SkyWhale Arcade needs JavaScript. Enable it and reload.</div>
+    </noscript>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
