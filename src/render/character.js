@@ -12,6 +12,31 @@ import * as THREE from 'three';
 
 const geomCache = new Map();
 
+/** Soft radial blob used as a contact shadow under every character. */
+let blobTexture = null;
+function getBlobTexture() {
+  if (blobTexture) return blobTexture;
+  // Built as raw pixel data (no <canvas>) so the headless test harness can
+  // construct rigs without a DOM.
+  const size = 64;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = ((x + 0.5) / size) * 2 - 1;
+      const dy = ((y + 0.5) / size) * 2 - 1;
+      const d = Math.min(1, Math.sqrt(dx * dx + dy * dy));
+      const i = (y * size + x) * 4;
+      data[i + 3] = Math.round(Math.pow(1 - d, 2.2) * 255);
+    }
+  }
+  blobTexture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  blobTexture.colorSpace = THREE.SRGBColorSpace;
+  blobTexture.magFilter = THREE.LinearFilter;
+  blobTexture.minFilter = THREE.LinearFilter;
+  blobTexture.needsUpdate = true;
+  return blobTexture;
+}
+
 /** Cached geometries are shared by every rig; teardown must skip them. */
 export function isSharedGeometry(candidate) {
   if (!candidate) return false;
@@ -21,7 +46,7 @@ export function isSharedGeometry(candidate) {
 
 function capsuleGeo(radius, length) {
   const key = `c${radius.toFixed(3)}:${length.toFixed(3)}`;
-  if (!geomCache.has(key)) geomCache.set(key, new THREE.CapsuleGeometry(radius, length, 4, 10));
+  if (!geomCache.has(key)) geomCache.set(key, new THREE.CapsuleGeometry(radius, length, 6, 14));
   return geomCache.get(key);
 }
 
@@ -33,7 +58,17 @@ function boxGeo(w, h, d) {
 
 function sphereGeo(r, detail = 1) {
   const key = `s${r}:${detail}`;
-  if (!geomCache.has(key)) geomCache.set(key, new THREE.IcosahedronGeometry(r, detail));
+  if (!geomCache.has(key)) {
+    const wide = detail >= 2 ? 22 : 14;
+    const high = detail >= 2 ? 16 : 10;
+    geomCache.set(key, new THREE.SphereGeometry(r, wide, high));
+  }
+  return geomCache.get(key);
+}
+
+function cylinderGeo(rTop, rBottom, height, seg = 14) {
+  const key = `y${rTop.toFixed(3)}:${rBottom.toFixed(3)}:${height.toFixed(3)}:${seg}`;
+  if (!geomCache.has(key)) geomCache.set(key, new THREE.CylinderGeometry(rTop, rBottom, height, seg));
   return geomCache.get(key);
 }
 
@@ -48,7 +83,10 @@ function material(color, opts = {}) {
     color: new THREE.Color(color),
     roughness: opts.roughness ?? 0.66,
     metalness: opts.metalness ?? 0.08,
-    flatShading: true,
+    // Smooth shading + the scene environment map is what separates a sculpted
+    // figure from a stack of boxes.
+    flatShading: opts.flat ?? false,
+    envMapIntensity: opts.env ?? 0.85,
     emissive: new THREE.Color('#000000'),
     emissiveIntensity: 0,
   });
@@ -80,12 +118,13 @@ export function buildCharacter(def) {
     dark: def.colors.dark ?? '#14161f',
   };
   const mats = {
-    skin: material(palette.skin),
-    primary: material(palette.primary, { roughness: 0.75 }),
-    secondary: material(palette.secondary, { roughness: 0.6 }),
-    accent: material(palette.accent, { roughness: 0.45, metalness: 0.3 }),
-    hair: material(palette.hair, { roughness: 0.9 }),
-    dark: material(palette.dark, { roughness: 0.8 }),
+    skin: material(palette.skin, { roughness: 0.52, env: 0.7 }),
+    primary: material(palette.primary, { roughness: 0.84, env: 0.55 }),
+    secondary: material(palette.secondary, { roughness: 0.72, env: 0.6 }),
+    accent: material(palette.accent, { roughness: 0.4, metalness: 0.35 }),
+    hair: material(palette.hair, { roughness: 0.78, env: 0.5 }),
+    dark: material(palette.dark, { roughness: 0.82, env: 0.4 }),
+    eye: material('#f2ece2', { roughness: 0.22, env: 1 }),
   };
   if (def.colors.glow) {
     mats.glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(def.colors.glow), toneMapped: false });
@@ -105,17 +144,17 @@ export function buildCharacter(def) {
   root.add(hips);
 
   // Pelvis + belt
-  addMesh(hips, boxGeo(0.34 * bulk, 0.2, 0.23 * bulk), mats.primary, [0, 0.02, 0]);
-  addMesh(hips, boxGeo(0.36 * bulk, 0.07, 0.25 * bulk), mats.secondary, [0, 0.12, 0]);
+  addMesh(hips, sphereGeo(0.185 * bulk, 2), mats.primary, [0, 0.02, 0], [0, 0, 0], [1, 0.62, 0.72]);
+  addMesh(hips, cylinderGeo(0.185 * bulk, 0.175 * bulk, 0.075, 18), mats.secondary, [0, 0.115, 0], [0, 0, 0], [1, 1, 0.76]);
 
   const spine = new THREE.Group();
   spine.position.y = 0.1;
   hips.add(spine);
 
-  // Torso: tapered chest built from two boxes reads better than one slab.
+  // Torso: tapered elliptical cylinder reads as a rib cage rather than a slab.
   const chestW = 0.42 * bulk;
-  addMesh(spine, boxGeo(chestW, 0.26, 0.25 * bulk), mats.primary, [0, 0.13, 0]);
-  addMesh(spine, boxGeo(chestW * 0.94, 0.22, 0.26 * bulk), mats.primary, [0, 0.33, 0]);
+  addMesh(spine, cylinderGeo(chestW * 0.5, chestW * 0.41, 0.34, 16), mats.primary, [0, 0.19, 0], [0, 0, 0], [1, 1, 0.62]);
+  addMesh(spine, cylinderGeo(chestW * 0.52, chestW * 0.5, 0.14, 16), mats.primary, [0, 0.38, 0], [0, 0, 0], [1, 1, 0.64]);
 
   if (def.giLapels !== false) {
     addMesh(spine, boxGeo(0.06, 0.36, 0.02), mats.secondary, [0.08 * bulk, 0.28, 0.135 * bulk], [0, 0, 0.12]);
@@ -136,10 +175,23 @@ export function buildCharacter(def) {
   head.position.y = 0.09;
   chest.add(head);
   const headR = 0.135 * (build === 'heavy' ? 1.06 : 1);
-  addMesh(head, sphereGeo(headR, 2), mats.skin, [0, headR * 0.9, 0]);
-  // Eyes give the low-poly face a clear facing direction.
-  addMesh(head, boxGeo(0.032, 0.022, 0.02), mats.dark, [0.048, headR * 0.95, headR * 0.9]);
-  addMesh(head, boxGeo(0.032, 0.022, 0.02), mats.dark, [-0.048, headR * 0.95, headR * 0.9]);
+  // Skull + tapered jaw.
+  addMesh(head, sphereGeo(headR, 2), mats.skin, [0, headR * 0.9, 0], [0, 0, 0], [1, 1.06, 0.96]);
+  addMesh(head, sphereGeo(headR * 0.8, 2), mats.skin, [0, headR * 0.64, 0.012], [0, 0, 0], [0.9, 0.8, 0.88]);
+  // Ears.
+  for (const s of [-1, 1]) {
+    addMesh(head, sphereGeo(headR * 0.24, 1), mats.skin, [s * headR * 0.95, headR * 0.86, 0], [0, 0, 0], [0.5, 1, 0.8]);
+  }
+  // Nose.
+  addMesh(head, coneGeo(0.026, 0.058, 10), mats.skin, [0, headR * 0.84, headR * 0.92], [Math.PI * 0.5, 0, 0]);
+  // Eyes, irises, brows: the single biggest readability win on a face.
+  for (const s of [-1, 1]) {
+    addMesh(head, sphereGeo(0.026, 2), mats.eye, [s * 0.052, headR * 0.95, headR * 0.83], [0, 0, 0], [1, 0.9, 0.55]);
+    addMesh(head, sphereGeo(0.013, 2), mats.dark, [s * 0.055, headR * 0.95, headR * 0.895]);
+    addMesh(head, boxGeo(0.06, 0.013, 0.018), mats.hair, [s * 0.053, headR * 1.08, headR * 0.86], [0, 0, -s * 0.16]);
+  }
+  // Mouth.
+  addMesh(head, boxGeo(0.048, 0.011, 0.012), mats.dark, [0, headR * 0.7, headR * 0.9]);
 
   // Hair / headgear
   if (def.hair === 'spiky') {
@@ -216,7 +268,16 @@ export function buildCharacter(def) {
     const wrist = new THREE.Group();
     wrist.position.y = -0.26;
     elbow.add(wrist);
-    addMesh(wrist, boxGeo(0.1, 0.1, 0.1), def.gloves ? mats.secondary : mats.skin, [0, -0.03, 0]);
+    if (def.gloves) {
+      addMesh(wrist, sphereGeo(0.058, 1), mats.secondary, [0, -0.035, 0], [0, 0, 0], [1, 1.05, 0.9]);
+      addMesh(wrist, cylinderGeo(0.058, 0.052, 0.04, 12), mats.accent, [0, 0.02, 0], [0, 0, 0], [1, 1, 0.95]);
+    } else {
+      addMesh(wrist, sphereGeo(0.052, 1), mats.skin, [0, -0.03, 0], [0, 0, 0], [1, 1.1, 0.72]);
+      for (let i = 0; i < 4; i++) {
+        addMesh(wrist, capsuleGeo(0.011, 0.042), mats.skin, [-0.03 + i * 0.02, -0.075, 0.012], [0.2, 0, 0]);
+      }
+      addMesh(wrist, capsuleGeo(0.012, 0.03), mats.skin, [0.05, -0.045, 0.022], [0, 0, 0.9]);
+    }
 
     arms[side] = { shoulder, elbow, wrist };
   }
@@ -239,7 +300,9 @@ export function buildCharacter(def) {
     const ankle = new THREE.Group();
     ankle.position.y = -0.38;
     knee.add(ankle);
-    addMesh(ankle, boxGeo(0.11, 0.07, 0.24), def.boots ? mats.secondary : mats.dark, [0, -0.02, 0.05]);
+    addMesh(ankle, sphereGeo(0.085, 2), def.boots ? mats.secondary : mats.dark, [0, -0.02, 0.04], [0, 0, 0], [1.05, 0.7, 1.55]);
+    addMesh(ankle, boxGeo(0.115, 0.022, 0.25), mats.dark, [0, -0.058, 0.05]);
+    if (def.boots) addMesh(ankle, cylinderGeo(0.075, 0.068, 0.13, 12), mats.secondary, [0, 0.04, 0]);
 
     legs[side] = { hip, knee, ankle };
   }
@@ -261,9 +324,23 @@ export function buildCharacter(def) {
     chest.add(cape);
   }
 
+  // Contact shadow keeps the fighter planted on the stage even when the key
+  // light's shadow map is too soft to read at gameplay distance.
+  const blob = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.95, 0.95),
+    new THREE.MeshBasicMaterial({
+      map: getBlobTexture(), transparent: true, depthWrite: false, toneMapped: false, opacity: 0.55,
+    }),
+  );
+  blob.rotation.x = -Math.PI / 2;
+  blob.position.y = 0.015;
+  blob.renderOrder = 1;
+  root.add(blob);
+
   const rig = {
     def,
     root,
+    blob,
     joints: {
       hips, spine, chest, head,
       shL: arms.L.shoulder, elL: arms.L.elbow, wrL: arms.L.wrist,
@@ -279,6 +356,12 @@ export function buildCharacter(def) {
       this.time += dt;
       const t = this.time;
       const j = this.joints;
+      // Keep the blob on the floor and shrink it as the fighter leaves it.
+      const air = Math.max(0, this.root.position.y);
+      const airScale = Math.max(0.45, 1 - air * 0.28);
+      this.blob.position.y = 0.015 - air;
+      this.blob.scale.setScalar(airScale);
+      this.blob.material.opacity = 0.55 * airScale;
       // Secondary motion: headband ribbons, ponytail and hair all sway.
       const sway = Math.sin(t * 5.2) * 0.13 + Math.sin(t * 2.1) * 0.06;
       const bandL = j.head.getObjectByName('bandL');
@@ -315,9 +398,11 @@ export function buildCharacter(def) {
     },
     dispose() {
       // Geometries are cached and shared between characters, so only
-      // per-character materials are released here.
+      // per-character materials (and the blob's own plane) are released here.
       root.parent?.remove(root);
       for (const m of allMats) m.dispose?.();
+      blob.geometry.dispose();
+      blob.material.dispose();
     },
   };
 

@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 /**
  * Engine: renderer, scene, camera, fixed-timestep loop and screen routing.
@@ -27,6 +28,9 @@ export class Engine {
     // Respect the OS "reduce motion" setting for screen shake.
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // Best anisotropy the GPU offers; stage textures sharpen their ground
+    // planes at grazing angles with it.
+    shared.maxAniso = this.renderer.capabilities?.getMaxAnisotropy?.() ?? 4;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -75,9 +79,33 @@ export class Engine {
    * polygons. It costs a downsample + blur chain, so it is a "high" preset
    * feature only.
    */
+  /**
+   * Image-based lighting. RoomEnvironment is generated in code (no HDR file),
+   * and gives every PBR material soft studio reflections instead of flat
+   * directional-only shading.
+   */
+  _initEnvironment() {
+    if (this.envMap) return;
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const room = new RoomEnvironment();
+      this.envMap = pmrem.fromScene(room, 0.04).texture;
+      room.dispose?.();
+      pmrem.dispose();
+    } catch (err) {
+      console.warn('[engine] environment map unavailable', err);
+    }
+  }
+
   _buildComposer() {
     const size = this.renderer.getSize(new THREE.Vector2());
-    const composer = new EffectComposer(this.renderer);
+    // MSAA has to live on the composer's render target; the context's own
+    // antialias setting only applies to the default framebuffer.
+    const target = new THREE.WebGLRenderTarget(Math.max(1, size.x), Math.max(1, size.y), {
+      type: THREE.HalfFloatType,
+      samples: 4,
+    });
+    const composer = new EffectComposer(this.renderer, target);
     composer.setPixelRatio(this.renderer.getPixelRatio());
     composer.setSize(size.x, size.y);
     this.renderPass = new RenderPass(this.scene, this.camera);
@@ -126,6 +154,12 @@ export class Engine {
     if (screen?.mount) screen.mount(this);
     // Screens build their own scene and hand it to the engine for rendering.
     if (screen?.scene) this.scene = screen.scene;
+    this._initEnvironment();
+    if (this.envMap) {
+      this.scene.environment = this.envMap;
+      // Keep the IBL subtle so the authored stage lighting still reads.
+      this.scene.environmentIntensity = this.quality === 'low' ? 0.3 : 0.55;
+    }
     if (this.screen?.resize) this.screen.resize(window.innerWidth, window.innerHeight);
   }
 
@@ -147,6 +181,7 @@ export class Engine {
     this.renderer.shadowMap.needsUpdate = true;
     if (this.quality === 'high' && !this.composer) this._buildComposer();
     if (this.quality === 'low') this._dropComposer();
+    if (this.envMap) this.scene.environmentIntensity = this.quality === 'low' ? 0.3 : 0.55;
     // Materials cache the shadow state, so force a recompile of what is loaded.
     this.scene?.traverse?.((object) => {
       const material = object.material;
@@ -229,6 +264,8 @@ export class Engine {
     this.stop();
     this.screen?.unmount?.();
     this._dropComposer();
+    this.envMap?.dispose?.();
+    this.envMap = null;
     this.renderer.dispose();
   }
 }
@@ -301,6 +338,11 @@ export function mat(color, opts = {}) {
 }
 
 /** A cheap glowing material for neon trim, projectiles and UI-in-world bits. */
+/** Clamped texture anisotropy for ground/prop textures. */
+export function textureAnisotropy(limit = 8) {
+  return Math.min(shared.maxAniso ?? 4, limit);
+}
+
 export function glowMat(color, intensity = 2.2) {
   const key = `glow:${color}:${intensity}`;
   if (shared.mats.has(key)) return shared.mats.get(key);

@@ -92,9 +92,20 @@ a corrupt payload degrades to a fresh save instead of throwing on boot.
 ## Rendering pipeline
 
 The high quality preset renders through `EffectComposer` (render → UnrealBloom →
-OutputPass) so emissive trim, projectiles and neon stages bloom. The low preset
-skips the composer entirely and disables shadows; the passes follow whichever
-scene the active screen owns.
+OutputPass) so emissive trim, projectiles and neon stages bloom. The composer
+renders into a 4×MSAA half-float target — the context `antialias` flag only
+covers the default framebuffer, so edge quality would otherwise collapse the
+moment bloom is enabled. The low preset skips the composer entirely and disables
+shadows; the passes follow whichever scene the active screen owns.
+
+Image-based lighting is generated once at boot from `RoomEnvironment` through
+`PMREMGenerator` and assigned to `scene.environment` (plus a quality-scaled
+`environmentIntensity`), so PBR materials pick up soft studio reflections
+instead of reading as directionally-lit plastic. Character rigs are smooth-shaded
+`MeshStandardMaterial` with per-surface roughness/metalness, higher-segment
+primitives, sculpted faces/hands, and a floor-locked contact blob that keeps
+fighters planted when the shadow map is too soft to read. Ground textures take
+the adapter's maximum anisotropy (clamped to 8).
 
 ## Types
 

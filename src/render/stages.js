@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {addLighting, boxMesh, mat, glowMat, rand} from '../core/engine.js';
+import {addLighting, boxMesh, mat, glowMat, rand, textureAnisotropy} from '../core/engine.js';
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -133,7 +133,7 @@ function floorTexture(base, accent, rings = 4) {
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = textureAnisotropy(8);
   return tex;
 }
 
