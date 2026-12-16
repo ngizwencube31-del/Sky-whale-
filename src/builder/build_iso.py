@@ -28,8 +28,10 @@ def build_skywhale_iso(output_path="skywhale-arcade-1.0.iso"):
     iso.add_directory('/SYSTEM/CONFIGS', joliet_path='/system/configs')
     iso.add_directory('/SYSTEM/AUTOCFG', joliet_path='/system/autoconfig')
     iso.add_directory('/GAMES', joliet_path='/games')
+    iso.add_directory('/GAMES/COMMON', joliet_path='/games/common')
     iso.add_directory('/GAMES/STREETB', joliet_path='/games/street_brawler')
     iso.add_directory('/GAMES/RETROK', joliet_path='/games/retro_kart')
+    iso.add_directory('/GAMES/TEKKEN', joliet_path='/games/tekken_3d_arena')
     iso.add_directory('/DOCS', joliet_path='/docs')
 
     # Add GRUB Configuration
@@ -71,7 +73,7 @@ menuentry "SkyWhale Arcade (Failsafe Video / Nomodeset Mode)" {
             iso_name = f"/SYSTEM/AUTOCFG/PAD{idx:02d}.CFG;1"
             iso.add_file(src_file, iso_name, joliet_path=f"/system/autoconfig/{file}")
 
-    # Add Web Console & Server
+    # Add Game Engines
     print("[4/5] Packaging Built-In Arcade Engines & Web Arcade...")
     iso.add_directory('/WEB', joliet_path='/web_arcade')
     if os.path.exists("web_arcade/index.html"):
@@ -81,11 +83,21 @@ menuentry "SkyWhale Arcade (Failsafe Video / Nomodeset Mode)" {
     if os.path.exists("src/server/arcade_server.py"):
         iso.add_file("src/server/arcade_server.py", '/SYSTEM/SERVER.PY;1', joliet_path='/system/arcade_server.py')
 
+    if os.path.exists("games/common/fx_engine.py"):
+        iso.add_file("games/common/fx_engine.py", '/GAMES/COMMON/FX_ENGIN.PY;1', joliet_path='/games/common/fx_engine.py')
+    if os.path.exists("games/common/audio_synth.py"):
+        iso.add_file("games/common/audio_synth.py", '/GAMES/COMMON/AUDIO_SY.PY;1', joliet_path='/games/common/audio_synth.py')
+
     if os.path.exists("games/street_brawler/main.py"):
         iso.add_file("games/street_brawler/main.py", '/GAMES/STREETB/MAIN.PY;1', joliet_path='/games/street_brawler/main.py')
+    if os.path.exists("games/street_brawler/sprites.py"):
+        iso.add_file("games/street_brawler/sprites.py", '/GAMES/STREETB/SPRITES.PY;1', joliet_path='/games/street_brawler/sprites.py')
     
     if os.path.exists("games/retro_kart/main.py"):
         iso.add_file("games/retro_kart/main.py", '/GAMES/RETROK/MAIN.PY;1', joliet_path='/games/retro_kart/main.py')
+
+    if os.path.exists("games/tekken_3d_arena/main.py"):
+        iso.add_file("games/tekken_3d_arena/main.py", '/GAMES/TEKKEN/MAIN.PY;1', joliet_path='/games/tekken_3d_arena/main.py')
 
     if os.path.exists("src/launcher/skywhale_launcher.py"):
         iso.add_file("src/launcher/skywhale_launcher.py", '/SYSTEM/LAUNCHER.PY;1', joliet_path='/system/skywhale_launcher.py')
