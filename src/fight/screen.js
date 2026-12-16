@@ -60,8 +60,20 @@ export class FightScreen {
     this.resize();
     this._onResize = () => this.resize();
     window.addEventListener('resize', this._onResize);
+    this._loadStageArt();
     this.app.audio?.sfx('select');
     this.app.audio?.playMusic('fight');
+  }
+
+  /** Optional painted panel for the stage background; the code-drawn backdrop
+   *  renders until (and if) it arrives. */
+  _loadStageArt() {
+    if (typeof Image === 'undefined' || !this.stage?.def?.back) return;
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => { this.stage.image = img; };
+    img.onerror = () => { this.stage.image = null; };
+    img.src = this.stage.def.back;
   }
 
   resize() {

@@ -97,15 +97,32 @@ export function drawStage(ctx, view, cam, stage, time) {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, horizon + 40);
 
-  // ---- painted panel, if the optional art exists
+  // ---- painted panel, if the art loaded
   if (stage.image?.complete && stage.image.naturalWidth) {
     const iw = stage.image.naturalWidth;
     const ih = stage.image.naturalHeight;
-    const scale = Math.max(w / iw, (h * 0.92) / ih);
-    const dx = -(iw * scale - w) / 2 - cam.x * 0.04 * cam.zoom;
-    const dy = horizon - ih * scale + 90 * cam.zoom;
+    const scale = Math.max(w / iw, (h * 0.9) / ih);
+    // Anchor the painted floor to the fighting line so the fighters stand on it.
+    const dx = -(iw * scale - w) / 2 - cam.x * 0.05 * cam.zoom;
+    const dy = cam.groundY + 40 * cam.zoom - ih * scale;
     ctx.drawImage(stage.image, dx, dy, iw * scale, ih * scale);
-    drawGround(ctx, view, cam, def, time);
+
+    // Darken the very bottom so the HUD and feet read against the panel.
+    const fade = ctx.createLinearGradient(0, cam.groundY - 60 * cam.zoom, 0, h);
+    fade.addColorStop(0, 'rgba(10,7,16,0)');
+    fade.addColorStop(1, 'rgba(10,7,16,0.85)');
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, cam.groundY - 60 * cam.zoom, w, h - cam.groundY + 60 * cam.zoom);
+
+    // Accent glow along the fighting line ties the panel to the HUD colour.
+    const line = ctx.createLinearGradient(0, cam.groundY - 14, 0, cam.groundY + 10);
+    line.addColorStop(0, 'rgba(0,0,0,0)');
+    line.addColorStop(0.5, def.accent);
+    line.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = 0.28 + Math.sin(time * 2) * 0.04;
+    ctx.fillStyle = line;
+    ctx.fillRect(0, cam.groundY - 14, w, 24);
+    ctx.globalAlpha = 1;
     return;
   }
 
