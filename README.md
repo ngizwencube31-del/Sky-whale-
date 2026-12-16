@@ -87,6 +87,16 @@ Gamepads are auto-detected (standard mapping). The hub is walkable: `WASD` to mo
 
 ---
 
+## Art assets
+
+All external art is **CC0 (public domain)** and ships in `public/assets`:
+Poly Haven HDRIs for photographic image-based lighting and real PBR map sets
+(cotton weave, leather grain, brushed metal, worn concrete) that are layered over
+the procedural — and still fully per-fighter — colour schemes. Assets stream in
+after the first frame, and the game falls back to procedural lighting and shading
+if they are unavailable, so nothing here is a hard dependency. Attribution and
+provenance: [`public/assets/CREDITS.md`](public/assets/CREDITS.md).
+
 ## Repository layout
 
 ```text

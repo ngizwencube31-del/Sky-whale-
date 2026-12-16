@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {addLighting, boxMesh, mat, glowMat, rand, textureAnisotropy} from '../core/engine.js';
+import {surface} from './assets.js';
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -158,7 +159,9 @@ export function buildFightStage(stageDef) {
   const floorTex = floorTexture('#11141f', accent, 5);
   const floor = new THREE.Mesh(
     new THREE.CylinderGeometry(9.4, 9.6, 0.6, 48),
-    new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.55, metalness: 0.35 }),
+    // Authored neon albedo, real concrete relief on top.
+    surface(new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.55, metalness: 0.35 }),
+      'concrete', { repeat: 6, normalScale: 0.3, roughness: false }),
   );
   floor.position.y = -0.3;
   floor.receiveShadow = true;
@@ -356,7 +359,9 @@ export function buildLobby() {
   const floorTex = floorTexture('#0d1122', '#22e6ff', 6);
   floorTex.repeat.set(3, 3);
   floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.35, metalness: 0.5 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40),
+    surface(new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.35, metalness: 0.5 }),
+      'concrete', { repeat: 10, normalScale: 0.26, roughness: false }));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   group.add(floor);

@@ -4,6 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { ENV_PRESETS, loadEquirect } from '../render/assets.js';
 
 /**
  * Engine: renderer, scene, camera, fixed-timestep loop and screen routing.
@@ -85,16 +86,59 @@ export class Engine {
    * directional-only shading.
    */
   _initEnvironment() {
-    if (this.envMap) return;
+    if (this.roomEnv) return;
     try {
       const pmrem = new THREE.PMREMGenerator(this.renderer);
       const room = new RoomEnvironment();
-      this.envMap = pmrem.fromScene(room, 0.04).texture;
+      const rt = pmrem.fromScene(room, 0.04);
+      this.roomEnv = rt.texture;
+      this.roomEnvRT = rt;
       room.dispose?.();
       pmrem.dispose();
     } catch (err) {
       console.warn('[engine] environment map unavailable', err);
     }
+  }
+
+  /**
+   * Swap in a photographic HDR environment (PMREM-filtered) for the current
+   * scene. Falls back silently to the procedural room when the file cannot be
+   * fetched, and keeps the previous map until the new one is ready so there is
+   * never an unlit frame.
+   * @param {'studio'|'neon'|string} preset
+   */
+  async setEnvironment(preset = 'studio') {
+    this.envPreset = preset;
+    const url = ENV_PRESETS[preset] ?? ENV_PRESETS.studio;
+    // PMREM filtering is expensive; filter each preset exactly once.
+    const cached = this.envRTs?.get(url);
+    if (cached) {
+      this.envMap = cached.texture;
+      this._applyEnvironment();
+      return;
+    }
+    const texture = await loadEquirect(url);
+    // A screen change during the download means this result is stale.
+    if (!texture || this.envPreset !== preset || this.disposed) return;
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const rt = pmrem.fromEquirectangular(texture);
+      pmrem.dispose();
+      if (!this.envRTs) this.envRTs = new Map();
+      this.envRTs.set(url, rt);
+      this.envMap = rt.texture;
+      this._applyEnvironment();
+    } catch (err) {
+      console.warn('[engine] HDR environment rejected', err);
+    }
+  }
+
+  _applyEnvironment() {
+    const map = this.envMap ?? this.roomEnv;
+    if (!this.scene || !map) return;
+    this.scene.environment = map;
+    // Keep the IBL subtle so the authored stage lighting still reads.
+    this.scene.environmentIntensity = this.quality === 'low' ? 0.3 : 0.55;
   }
 
   _buildComposer() {
@@ -155,11 +199,11 @@ export class Engine {
     // Screens build their own scene and hand it to the engine for rendering.
     if (screen?.scene) this.scene = screen.scene;
     this._initEnvironment();
-    if (this.envMap) {
-      this.scene.environment = this.envMap;
-      // Keep the IBL subtle so the authored stage lighting still reads.
-      this.scene.environmentIntensity = this.quality === 'low' ? 0.3 : 0.55;
-    }
+    this.envMap = null;
+    this._applyEnvironment();
+    // Scenes opt into a mood via `scene.userData.env`; everything else gets the
+    // neutral studio HDR used by the title, select and fight screens.
+    this.setEnvironment(this.scene.userData?.env ?? 'studio');
     if (this.screen?.resize) this.screen.resize(window.innerWidth, window.innerHeight);
   }
 
@@ -181,7 +225,7 @@ export class Engine {
     this.renderer.shadowMap.needsUpdate = true;
     if (this.quality === 'high' && !this.composer) this._buildComposer();
     if (this.quality === 'low') this._dropComposer();
-    if (this.envMap) this.scene.environmentIntensity = this.quality === 'low' ? 0.3 : 0.55;
+    this._applyEnvironment();
     // Materials cache the shadow state, so force a recompile of what is loaded.
     this.scene?.traverse?.((object) => {
       const material = object.material;
@@ -264,8 +308,13 @@ export class Engine {
     this.stop();
     this.screen?.unmount?.();
     this._dropComposer();
+    this.disposed = true;
     this.envMap?.dispose?.();
     this.envMap = null;
+    for (const rt of this.envRTs?.values?.() ?? []) rt.dispose();
+    this.envRTs = null;
+    this.roomEnv?.dispose?.();
+    this.roomEnvRT?.dispose?.();
     this.renderer.dispose();
   }
 }

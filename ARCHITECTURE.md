@@ -107,6 +107,28 @@ primitives, sculpted faces/hands, and a floor-locked contact blob that keeps
 fighters planted when the shadow map is too soft to read. Ground textures take
 the adapter's maximum anisotropy (clamped to 8).
 
+### Art assets (`public/assets`, CC0)
+
+`src/render/assets.js` is the only module that talks to the network, and it
+follows one rule: **nothing blocks a frame.**
+
+- **Lighting.** A scene opts into a mood with `scene.userData.env`
+  (`'studio'` default, `'neon'` for the lobby). `Engine.setEnvironment()` loads
+  the matching 1k RADIANCE HDR, filters it through `PMREMGenerator` once per
+  preset, and swaps `scene.environment`. Until it arrives — or if the file is
+  missing, offline, or the GPU rejects it — the procedural `RoomEnvironment`
+  stays in place, so the first frame is always lit.
+- **Materials.** `surface(material, kind)` registers a material for a PBR map
+  set (`fabric`, `leather`, `metal`, `concrete`) and patches it in when the
+  textures land. Fighter albedo stays data-driven per character; the maps supply
+  weave, grain and brushed-metal response. Tiles are shared per
+  `(kind, repeat)` so ten rigs still cost one upload per map.
+- **Headless.** Every entry point no-ops without a `document`, which is what lets
+  the Node test harness build rigs and stages with no DOM and no GPU.
+
+All third-party art is CC0 (Poly Haven) and byte-verified against the mirror
+manifest — see `public/assets/CREDITS.md`.
+
 ## Types
 
 `npm run typecheck` runs `tsc` over the pure domain logic (save schema, ladder,

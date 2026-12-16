@@ -26,6 +26,8 @@ export class HubScene {
     this.engine = engine;
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.Fog('#05060f', 20, 48);
+    // The arcade lobby is lit by the neon photo studio HDR.
+    this.scene.userData.env = 'neon';
 
     this.lobby = buildLobby();
     this.scene.add(this.lobby.group);

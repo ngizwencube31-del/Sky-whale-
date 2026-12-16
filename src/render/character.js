@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surface } from './assets.js';
 
 /**
  * Procedural 3D character rig.
@@ -117,11 +118,13 @@ export function buildCharacter(def) {
     hair: def.colors.hair ?? '#1b1b24',
     dark: def.colors.dark ?? '#14161f',
   };
+  // Albedo stays data-driven per fighter; the real PBR maps supply the weave,
+  // grain and brushed-metal response that makes the primitives read as cloth.
   const mats = {
     skin: material(palette.skin, { roughness: 0.52, env: 0.7 }),
-    primary: material(palette.primary, { roughness: 0.84, env: 0.55 }),
-    secondary: material(palette.secondary, { roughness: 0.72, env: 0.6 }),
-    accent: material(palette.accent, { roughness: 0.4, metalness: 0.35 }),
+    primary: surface(material(palette.primary, { roughness: 0.88, env: 0.55 }), 'fabric', { repeat: 3, normalScale: 0.5 }),
+    secondary: surface(material(palette.secondary, { roughness: 0.74, env: 0.6 }), 'leather', { repeat: 2, normalScale: 0.45 }),
+    accent: surface(material(palette.accent, { roughness: 0.38, metalness: 0.4 }), 'metal', { repeat: 2, normalScale: 0.3 }),
     hair: material(palette.hair, { roughness: 0.78, env: 0.5 }),
     dark: material(palette.dark, { roughness: 0.82, env: 0.4 }),
     eye: material('#f2ece2', { roughness: 0.22, env: 1 }),

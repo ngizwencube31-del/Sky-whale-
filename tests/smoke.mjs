@@ -9,6 +9,10 @@ import { FIGHTERS, fighterById, STAGES, stageById } from '../src/data/fighters.j
 import { Tournament, mulberry32, ROUND_NAMES } from '../src/systems/tournament.js';
 import { buildLadder, endingFor, ENDINGS } from '../src/systems/arcade.js';
 import { buildCharacter } from '../src/render/character.js';
+import { ASSET_PATHS } from '../src/render/assets.js';
+import { existsSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import * as A from '../src/render/anim.js';
 import { FX } from '../src/render/fx.js';
 
@@ -151,5 +155,15 @@ for (const key of ['power', 'speed', 'defense', 'technique']) {
 }
 const hp = FIGHTERS.map((f) => f.mods.health);
 ok(Math.max(...hp) - Math.min(...hp) <= 300, `health spread too wide (${Math.min(...hp)}..${Math.max(...hp)})`);
+
+// Every declared CC0 asset must actually exist and be non-trivial: a bad path
+// would otherwise degrade to the procedural fallback and only show up visually.
+const publicDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
+ok(ASSET_PATHS.length >= 9, `asset manifest looks empty (${ASSET_PATHS.length})`);
+for (const path of ASSET_PATHS) {
+  const file = join(publicDir, path);
+  ok(existsSync(file), `missing asset: ${path}`);
+  ok(statSync(file).size > 8192, `suspiciously small asset: ${path}`);
+}
 
 console.log(`✓ ${checks} checks passed · ${FIGHTERS.length} fighters · ${STAGES.length} stages`);
