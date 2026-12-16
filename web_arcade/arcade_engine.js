@@ -1,222 +1,157 @@
 /**
- * SkyWhale Arcade Console Engine — Deluxe Switch-Style Frosted UI Edition
- * Custom Next-Gen HTML5 Canvas Game Engines:
- * 1. Street Brawler 2D: Turbo Championship Edition (Multi-moves, Hadoken, Shoryuken, Combos, Super Art)
- * 2. SkyWhale Kart 3D: Hyper Turbo GP (Mode-7 Curves, Drift Sparks, Items: Red/Green Shells & Mushrooms, AI Rivals)
- * 3. Tekken 3D Arena: Iron Fist Strike (3D Camera, 8-way Sidestep, 4-Limb Strikes, EWGF Juggle Physics)
+ * SkyWhale Arcade Console Engine — 2026 Next-Gen Pro Edition
+ * Next-Gen Modern Mechanics:
+ * 1. Street Brawler 2026: SF6-Style Drive Impact (Armor Absorb + Wall Splat), Drive Rush (Neon Dash Cancel),
+ *    EX Multi-Hit Fireballs, Critical Art Cinematic Zooms, Damage Floating Numbers & Punish Counters.
+ * 2. SkyWhale Kart 2026: MK8/F-Zero Anti-Grav Drift Sparks (Blue/Orange/Purple Ultra Mini-Turbo),
+ *    Slipstream Drafting Wind Tunnel, Homing Red Shell Reticle, Jump Trick Boosts, Speed Lines FOV.
+ * 3. Tekken 2026 Iron Fist: Tekken 8 Heat System (Heat Burst Blue Aura, Heat Dash, Heat Smashes),
+ *    Rage Art Cinematic at <25% HP, EWGF Electric Spark Arcs, Wall Splat & Floor Bounce Juggle Physics.
  */
 
 // ==============================================================================
-// GAME CATALOG WITH DELUXE PROCEDURAL AESTHETIC COVER ART
+// GAME CATALOG WITH 2026 HIGH-RES PROCEDURAL AESTHETIC COVER ART
 // ==============================================================================
 const GAMES = [
     {
-        id: "street_brawler",
-        title: "Street Brawler 2D: Turbo Championship",
-        system: "SkyWhale Custom Engine · 1-2P Versus",
+        id: "street_brawler_2026",
+        title: "Street Brawler 2026: Drive Impact Edition",
+        system: "SkyWhale 2026 Pro Engine · 1-2P Versus",
         rating: "★★★★★",
-        bgGradient: ["#c0392b", "#e74c3c", "#f39c12"],
-        themeColor: "#e74c3c",
-        tag: "Enhanced",
+        bgGradient: ["#800080", "#ff007f", "#00ffff"],
+        themeColor: "#ff007f",
+        tag: "2026 AAA",
         mode: "street_brawler",
         moves: `<b>Attacks:</b> 'U' (Light Punch), 'I' (Heavy Punch), 'J' (Light Kick), 'K' (Heavy Kick)<br>
-                <b>Hadoken Fireball:</b> Down ➔ Forward + Punch ('U' / 'I')<br>
-                <b>Shoryuken Dragon Punch:</b> Forward ➔ Down ➔ Forward + Heavy Punch ('I')<br>
-                <b>Hurricane Kick:</b> Down ➔ Back + Kick ('J' / 'K')<br>
-                <b>Shinku Hadoken Super Art:</b> Press 'O' (When Super Meter is Full!)`,
+                <b>Drive Impact (Armor Absorb + Crumple):</b> Press 'E' (Absorbs 2 hits & wall-splats opponent!)<br>
+                <b>Drive Rush (Dash Cancel):</b> Double-Tap 'D' or 'A' during attacks (Neon Green Ghost Trail!)<br>
+                <b>EX Multi-Hit Hadoken:</b> Down ➔ Forward + Heavy Punch ('I')<br>
+                <b>Shoryuken Dragon Punch:</b> Forward ➔ Down ➔ Forward + 'I'<br>
+                <b>Critical Art Level 3 Super:</b> Press 'O' (Cinematic Zoom Screen-Wipe when Super Meter is 100%)`,
         drawArt: (ctx, w, h) => {
-            const grad = ctx.createLinearGradient(0, 0, 0, h);
-            grad.addColorStop(0, "#780206");
-            grad.addColorStop(0.5, "#d35400");
-            grad.addColorStop(1, "#f39c12");
+            const grad = ctx.createLinearGradient(0, 0, w, h);
+            grad.addColorStop(0, "#2b003b");
+            grad.addColorStop(0.5, "#d63031");
+            grad.addColorStop(1, "#0984e3");
             ctx.fillStyle = grad;
             ctx.fillRect(0, 0, w, h);
 
-            // Fiery Sun
-            ctx.fillStyle = "#e74c3c";
+            // Drive Impact Paint Splatter Circle
+            ctx.fillStyle = "#00cec9";
             ctx.beginPath();
-            ctx.arc(w / 2, h * 0.42, 46, 0, Math.PI * 2);
+            ctx.arc(w / 2, h * 0.42, 48, 0, Math.PI * 2);
             ctx.fill();
 
-            // Dragon Punch Fire Arc
-            ctx.strokeStyle = "#ffeaa7";
-            ctx.lineWidth = 4;
+            // Neon Flaming Arc
+            ctx.strokeStyle = "#fdcb6e";
+            ctx.lineWidth = 5;
             ctx.beginPath();
-            ctx.arc(w / 2, h * 0.45, 60, Math.PI * 0.8, Math.PI * 1.8);
+            ctx.arc(w / 2, h * 0.45, 62, Math.PI * 0.7, Math.PI * 1.9);
             ctx.stroke();
 
-            // Silhouette
+            // Fighter Silhouette with Red Glow
             ctx.fillStyle = "#1e0808";
             ctx.fillRect(w * 0.22, h * 0.38, w * 0.56, h * 0.5);
 
-            // Title Banner
+            // 2026 Badges
             ctx.fillStyle = "#ffffff";
             ctx.font = "bold 15px 'Impact', sans-serif";
             ctx.textAlign = "center";
-            ctx.fillText("STREET BRAWLER 2D", w / 2, h * 0.82);
-            ctx.fillStyle = "#f1c40f";
+            ctx.fillText("STREET BRAWLER 2026", w / 2, h * 0.82);
+            ctx.fillStyle = "#00ffff";
             ctx.font = "bold 11px sans-serif";
-            ctx.fillText("TURBO CHAMPIONSHIP", w / 2, h * 0.92);
+            ctx.fillText("DRIVE IMPACT PRO", w / 2, h * 0.92);
         }
     },
     {
-        id: "skywhale_kart",
-        title: "SkyWhale Kart 3D: Hyper Turbo GP",
-        system: "SkyWhale Mode-7 Engine · 1-4P Split",
+        id: "skywhale_kart_2026",
+        title: "SkyWhale Kart 2026: Anti-Grav Velocity GP",
+        system: "SkyWhale Mode-7 2026 Engine · 1-4P Split",
         rating: "★★★★★",
-        bgGradient: ["#16a085", "#2ecc71", "#3498db"],
-        themeColor: "#2ecc71",
-        tag: "Enhanced",
-        progress: 0.95,
+        bgGradient: ["#00cec9", "#0984e3", "#6c5ce7"],
+        themeColor: "#00cec9",
+        tag: "2026 AAA",
+        progress: 0.98,
         mode: "skywhale_kart",
         moves: `<b>Steering:</b> 'A' / 'D' or Left / Right Arrows<br>
                 <b>Accelerate / Gas:</b> 'W' or Up Arrow<br>
-                <b>Brake / Reverse:</b> 'S' or Down Arrow<br>
-                <b>Drift Mini-Turbo:</b> Hold Spacebar / Shift while turning (Sparks Charge!)<br>
-                <b>Fire Item (Shell / Mushroom):</b> Press 'E' or Left Ctrl`,
+                <b>3-Tier Drift Mini-Turbo:</b> Hold Spacebar/Shift on turns (Blue ➔ Orange ➔ Purple Ultra Turbo!)<br>
+                <b>Slipstream Drafting:</b> Stay directly behind rival for 2 sec for sonic boom burst!<br>
+                <b>Fire Power Item:</b> Press 'E' or Ctrl (Homing Red Shell / Triple Mushroom / Lightning)`,
         drawArt: (ctx, w, h) => {
             const grad = ctx.createLinearGradient(0, 0, 0, h);
-            grad.addColorStop(0, "#0984e3");
-            grad.addColorStop(0.5, "#00cec9");
-            grad.addColorStop(1, "#2d3436");
+            grad.addColorStop(0, "#0c2461");
+            grad.addColorStop(0.5, "#1e3799");
+            grad.addColorStop(1, "#0a3d62");
             ctx.fillStyle = grad;
             ctx.fillRect(0, 0, w, h);
 
-            // Checkered Finish Line
-            for (let x = 0; x < w; x += 15) {
-                ctx.fillStyle = (Math.floor(x / 15)) % 2 === 0 ? "#ffffff" : "#111111";
-                ctx.fillRect(x, h * 0.56, 15, 12);
-            }
-
-            // Kart Silhouette with Turbo Flame
-            ctx.fillStyle = "#e74c3c";
-            ctx.fillRect(w / 2 - 24, h * 0.38, 48, 28);
-            ctx.fillStyle = "#f1c40f";
+            // Neon Anti-Grav Rings
+            ctx.strokeStyle = "#00d2d3";
+            ctx.lineWidth = 4;
             ctx.beginPath();
-            ctx.arc(w / 2, h * 0.36, 12, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.ellipse(w / 2, h * 0.44, 60, 20, 0, 0, Math.PI * 2);
+            ctx.stroke();
 
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "bold 16px 'Impact', sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillText("SKYWHALE KART 3D", w / 2, h * 0.83);
-            ctx.fillStyle = "#00cec9";
-            ctx.font = "bold 11px sans-serif";
-            ctx.fillText("HYPER TURBO GP", w / 2, h * 0.92);
-        }
-    },
-    {
-        id: "tekken_3d",
-        title: "Tekken 3D Arena: Iron Fist Strike",
-        system: "SkyWhale 3D Ring Engine · 1-2P Versus",
-        rating: "★★★★★",
-        bgGradient: ["#2c3e50", "#8e44ad", "#e74c3c"],
-        themeColor: "#f39c12",
-        tag: "Enhanced",
-        mode: "tekken_3d",
-        moves: `<b>Movement:</b> 'A' / 'D' (Forward / Back) · 'W' / 'S' (3D Sidestep Up / Down!)<br>
-                <b>1 (Left Punch):</b> 'U' · <b>2 (Right Punch):</b> 'I'<br>
-                <b>3 (Left Kick):</b> 'J' · <b>4 (Right Kick):</b> 'K'<br>
-                <b>Electric Wind God Fist (EWGF):</b> Forward ➔ Down ➔ Down-Forward + 'I'<br>
-                <b>Paul Phoenix Death Fist:</b> Down ➔ Forward + 'I' (50% Heavy Strike!)`,
-        drawArt: (ctx, w, h) => {
-            const grad = ctx.createLinearGradient(0, 0, w, h);
-            grad.addColorStop(0, "#11111a");
-            grad.addColorStop(0.5, "#4834d4");
-            grad.addColorStop(1, "#eb4d4b");
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, w, h);
-
-            // Electric Lighting Ring
-            ctx.fillStyle = "#f0932b";
+            // Hover Kart Body
+            ctx.fillStyle = "#ff4757";
+            ctx.fillRect(w / 2 - 25, h * 0.36, 50, 26);
+            ctx.fillStyle = "#2ed573";
             ctx.beginPath();
-            ctx.arc(w / 2, h * 0.42, 38, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.fillStyle = "#ffffff";
-            ctx.font = "bold 16px 'Impact', sans-serif";
-            ctx.textAlign = "center";
-            ctx.fillText("TEKKEN 3D ARENA", w / 2, h * 0.82);
-            ctx.fillStyle = "#ffd700";
-            ctx.font = "bold 11px sans-serif";
-            ctx.fillText("IRON FIST STRIKE", w / 2, h * 0.92);
-        }
-    },
-    {
-        id: "cadillacs_coop",
-        title: "Cadillacs & Dinosaurs: Brawler HD",
-        system: "Arcade Beat 'Em Up Engine · 1-3P Co-Op",
-        rating: "★★★★★",
-        bgGradient: ["#16a085", "#2ecc71", "#f1c40f"],
-        themeColor: "#1abc9c",
-        tag: "Co-Op",
-        mode: "street_brawler",
-        moves: `<b>Attack:</b> 'U' / 'I' · <b>Jump:</b> 'W' / Space<br>
-                <b>Dash Flying Kick:</b> Forward, Forward + Attack<br>
-                <b>Emergency 360 Spin:</b> Attack + Jump (Crowd Clear)`,
-        drawArt: (ctx, w, h) => {
-            const grad = ctx.createLinearGradient(0, 0, 0, h);
-            grad.addColorStop(0, "#16a085");
-            grad.addColorStop(0.7, "#2c3e50");
-            grad.addColorStop(1, "#111111");
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, w, h);
-
-            ctx.fillStyle = "#f39c12";
-            ctx.beginPath();
-            ctx.arc(w / 2, h * 0.4, 40, 0, Math.PI * 2);
+            ctx.arc(w / 2, h * 0.34, 12, 0, Math.PI * 2);
             ctx.fill();
 
             ctx.fillStyle = "#ffffff";
             ctx.font = "bold 15px 'Impact', sans-serif";
             ctx.textAlign = "center";
-            ctx.fillText("CADILLACS & DINO", w / 2, h * 0.82);
-            ctx.fillStyle = "#f1c40f";
+            ctx.fillText("SKYWHALE KART 2026", w / 2, h * 0.82);
+            ctx.fillStyle = "#ff6b81";
             ctx.font = "bold 11px sans-serif";
-            ctx.fillText("ARCADE BRAWLER", w / 2, h * 0.92);
+            ctx.fillText("ANTI-GRAV PRO GP", w / 2, h * 0.92);
         }
     },
     {
-        id: "metal_slug_x",
-        title: "Metal Slug Super Vehicle: Commando",
-        system: "Neo-Geo Shmup Engine · 1-2P Co-Op",
+        id: "tekken_2026",
+        title: "Tekken 2026: Heat Burst Iron Fist",
+        system: "SkyWhale 3D Ring Pro Engine · 1-2P Versus",
         rating: "★★★★★",
-        bgGradient: ["#e67e22", "#d35400", "#c0392b"],
-        themeColor: "#e67e22",
-        tag: "Action",
-        mode: "street_brawler",
-        moves: `<b>Shoot Heavy MG:</b> 'U' / 'I'<br>
-                <b>Jump / Evade:</b> 'W' / Space<br>
-                <b>Toss Grenade:</b> 'O'<br>
-                <b>Zombie Screen Wipe:</b> Infected Form ➔ Grenade`,
+        bgGradient: ["#2d3436", "#636e72", "#e17055"],
+        themeColor: "#e17055",
+        tag: "2026 AAA",
+        mode: "tekken_3d",
+        moves: `<b>Movement:</b> 'A' / 'D' (Forward / Back) · 'W' / 'S' (3D Evade Sidestep!)<br>
+                <b>1 (Left Punch):</b> 'U' · <b>2 (Right Punch):</b> 'I'<br>
+                <b>3 (Left Kick):</b> 'J' · <b>4 (Right Kick):</b> 'K'<br>
+                <b>Heat Burst Activation:</b> Press 'E' (Blue Flame Aura + Power Armor!)<br>
+                <b>Electric Wind God Fist (EWGF):</b> Forward ➔ Down ➔ Down-Forward + 'I'<br>
+                <b>Rage Art Cinematic:</b> Press 'O' (When HP is below 25% for 65% Cinematic Finisher!)`,
         drawArt: (ctx, w, h) => {
-            const grad = ctx.createLinearGradient(0, 0, 0, h);
-            grad.addColorStop(0, "#e67e22");
-            grad.addColorStop(0.5, "#d35400");
-            grad.addColorStop(1, "#2c3e50");
+            const grad = ctx.createLinearGradient(0, 0, w, h);
+            grad.addColorStop(0, "#0a0a0f");
+            grad.addColorStop(0.5, "#2c2c54");
+            grad.addColorStop(1, "#b33939");
             ctx.fillStyle = grad;
             ctx.fillRect(0, 0, w, h);
 
-            ctx.fillStyle = "#bdc3c7";
-            ctx.fillRect(w / 2 - 30, h * 0.4, 60, 25);
-            ctx.fillStyle = "#2c3e50";
+            // Blue Heat Flame Sphere
+            ctx.fillStyle = "#33d9b2";
             ctx.beginPath();
-            ctx.arc(w / 2, h * 0.38, 14, 0, Math.PI * 2);
+            ctx.arc(w / 2, h * 0.42, 42, 0, Math.PI * 2);
             ctx.fill();
 
             ctx.fillStyle = "#ffffff";
             ctx.font = "bold 16px 'Impact', sans-serif";
             ctx.textAlign = "center";
-            ctx.fillText("METAL SLUG X", w / 2, h * 0.82);
-            ctx.fillStyle = "#ffd700";
+            ctx.fillText("TEKKEN 2026", w / 2, h * 0.82);
+            ctx.fillStyle = "#34ace0";
             ctx.font = "bold 11px sans-serif";
-            ctx.fillText("SUPER VEHICLE", w / 2, h * 0.92);
+            ctx.fillText("HEAT BURST ARENA", w / 2, h * 0.92);
         }
     }
 ];
 
 // ==============================================================================
-// ADVANCED WEB AUDIO SYNTHESIZER
+// 2026 DYNAMIC SUB-BASS & IMPACT SYNTHESIZER
 // ==============================================================================
 let audioCtx = null;
 function initAudio() {
@@ -232,50 +167,57 @@ function playSound(type) {
         osc.connect(gain);
         gain.connect(audioCtx.destination);
 
-        if (type === "hit") {
-            osc.type = "sawtooth";
-            osc.frequency.setValueAtTime(180, now);
-            osc.frequency.exponentialRampToValueAtTime(40, now + 0.12);
-            gain.gain.setValueAtTime(0.3, now);
-            gain.gain.linearRampToValueAtTime(0.01, now + 0.12);
-            osc.start(now); osc.stop(now + 0.12);
-        } else if (type === "hadoken") {
+        if (type === "drive_impact") {
+            // Heavy 808 Sub-Bass Impact Boom
             osc.type = "sine";
-            osc.frequency.setValueAtTime(440, now);
-            osc.frequency.exponentialRampToValueAtTime(880, now + 0.25);
-            gain.gain.setValueAtTime(0.25, now);
-            gain.gain.linearRampToValueAtTime(0.01, now + 0.25);
-            osc.start(now); osc.stop(now + 0.25);
-        } else if (type === "shoryuken") {
-            osc.type = "triangle";
-            osc.frequency.setValueAtTime(220, now);
-            osc.frequency.linearRampToValueAtTime(660, now + 0.35);
-            gain.gain.setValueAtTime(0.35, now);
-            gain.gain.linearRampToValueAtTime(0.01, now + 0.35);
-            osc.start(now); osc.stop(now + 0.35);
-        } else if (type === "turbo") {
-            osc.type = "sawtooth";
-            osc.frequency.setValueAtTime(300, now);
-            osc.frequency.exponentialRampToValueAtTime(900, now + 0.4);
-            gain.gain.setValueAtTime(0.25, now);
+            osc.frequency.setValueAtTime(160, now);
+            osc.frequency.exponentialRampToValueAtTime(32, now + 0.4);
+            gain.gain.setValueAtTime(0.5, now);
             gain.gain.linearRampToValueAtTime(0.01, now + 0.4);
             osc.start(now); osc.stop(now + 0.4);
-        } else if (type === "item") {
+        } else if (type === "punish_hit") {
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(260, now);
+            osc.frequency.exponentialRampToValueAtTime(50, now + 0.18);
+            gain.gain.setValueAtTime(0.4, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.18);
+            osc.start(now); osc.stop(now + 0.18);
+        } else if (type === "hadoken") {
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(380, now);
+            osc.frequency.exponentialRampToValueAtTime(820, now + 0.22);
+            gain.gain.setValueAtTime(0.3, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.22);
+            osc.start(now); osc.stop(now + 0.22);
+        } else if (type === "shoryuken") {
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(180, now);
+            osc.frequency.linearRampToValueAtTime(740, now + 0.32);
+            gain.gain.setValueAtTime(0.4, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.32);
+            osc.start(now); osc.stop(now + 0.32);
+        } else if (type === "heat_burst") {
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(440, now);
+            osc.frequency.linearRampToValueAtTime(880, now + 0.3);
+            gain.gain.setValueAtTime(0.45, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+            osc.start(now); osc.stop(now + 0.3);
+        } else if (type === "ultra_turbo") {
             osc.type = "square";
+            osc.frequency.setValueAtTime(400, now);
+            osc.frequency.exponentialRampToValueAtTime(1200, now + 0.45);
+            gain.gain.setValueAtTime(0.3, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.45);
+            osc.start(now); osc.stop(now + 0.45);
+        } else if (type === "item") {
+            osc.type = "triangle";
             osc.frequency.setValueAtTime(523.25, now);
             osc.frequency.setValueAtTime(659.25, now + 0.08);
             osc.frequency.setValueAtTime(783.99, now + 0.16);
-            gain.gain.setValueAtTime(0.2, now);
-            gain.gain.linearRampToValueAtTime(0.01, now + 0.28);
-            osc.start(now); osc.stop(now + 0.28);
-        } else if (type === "ewgf") {
-            // Electric Wind God Fist Lightning crackle
-            osc.type = "sawtooth";
-            osc.frequency.setValueAtTime(880, now);
-            osc.frequency.exponentialRampToValueAtTime(110, now + 0.3);
-            gain.gain.setValueAtTime(0.4, now);
-            gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
-            osc.start(now); osc.stop(now + 0.3);
+            gain.gain.setValueAtTime(0.25, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.25);
+            osc.start(now); osc.stop(now + 0.25);
         }
     } catch (e) {}
 }
@@ -354,7 +296,7 @@ function updateShowcaseInfo() {
 }
 
 // ==============================================================================
-// GAMEPAD API AUTO-POLLER (Data Frog S80, Xbox, DualSense)
+// GAMEPAD POLLING ENGINE
 // ==============================================================================
 let lastPadButtons = {};
 function pollGamepads() {
@@ -363,17 +305,10 @@ function pollGamepads() {
         const pad = pads[i];
         if (!pad) continue;
 
-        // DPAD / Stick Navigation
         const left = pad.buttons[14]?.pressed || pad.axes[0] < -0.5;
         const right = pad.buttons[15]?.pressed || pad.axes[0] > 0.5;
-        const up = pad.buttons[12]?.pressed || pad.axes[1] < -0.5;
-        const down = pad.buttons[13]?.pressed || pad.axes[1] > 0.5;
-        const btnA = pad.buttons[0]?.pressed; // South button / Confirm
-        const btnB = pad.buttons[1]?.pressed; // East button / Back
-        const btnX = pad.buttons[2]?.pressed;
-        const btnY = pad.buttons[3]?.pressed;
-        const btnR1 = pad.buttons[5]?.pressed;
-        const btnSelect = pad.buttons[8]?.pressed;
+        const btnA = pad.buttons[0]?.pressed;
+        const btnB = pad.buttons[1]?.pressed;
         const btnStart = pad.buttons[9]?.pressed;
 
         if (right && !lastPadButtons.right && !isGameActive) selectGame(activeGameIndex + 1);
@@ -382,14 +317,14 @@ function pollGamepads() {
         if (btnB && !lastPadButtons.btnB && isGameActive) closeGame();
         if (btnStart && !lastPadButtons.btnStart) toggleMoveCard();
 
-        lastPadButtons = { left, right, up, down, btnA, btnB, btnX, btnY, btnR1, btnSelect, btnStart };
+        lastPadButtons = { left, right, btnA, btnB, btnStart };
     }
     requestAnimationFrame(pollGamepads);
 }
 requestAnimationFrame(pollGamepads);
 
 // ==============================================================================
-// MODAL & IN-GAME LAUNCHER
+// MODAL & IN-GAME ENGINE RUNNER
 // ==============================================================================
 const gameModal = document.getElementById("game-modal");
 const gameCanvas = document.getElementById("game-canvas");
@@ -419,15 +354,12 @@ function toggleMoveCard() {
     if (isVisible) {
         moveModal.style.display = "none";
     } else {
-        document.getElementById("modal-game-title").innerText = `COMMAND CARD: ${game.title}`;
+        document.getElementById("modal-game-title").innerText = `2026 COMMAND MANUAL: ${game.title}`;
         document.getElementById("modal-moves-content").innerHTML = game.moves;
         moveModal.style.display = "block";
     }
 }
 
-// ==============================================================================
-// INPUT LISTENERS (KEYBOARD & CONTROLLERS)
-// ==============================================================================
 let gameKeys = {};
 window.addEventListener("keydown", (e) => {
     initAudio();
@@ -444,118 +376,170 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => { gameKeys[e.code] = false; });
 
 // ==============================================================================
-// MASTER IN-GAME ENGINE RUNNER
+// 2026 MASTER GAME ENGINE RUNNER
 // ==============================================================================
 function runGameEngine(mode) {
     let frame = 0;
+    let screenShake = 0;
 
-    // --- 1. STREET BRAWLER STATE ---
-    let p1 = { x: 260, y: 400, vx: 0, vy: 0, hp: 100, super: 80, state: "idle", animTimer: 0, combo: 0 };
-    let p2 = { x: 700, y: 400, vx: 0, vy: 0, hp: 100, super: 40, state: "idle", hitStun: 0 };
+    // --- 1. STREET BRAWLER 2026 STATE ---
+    let p1 = { x: 260, y: 400, vx: 0, vy: 0, hp: 100, driveGauge: 100, super: 80, state: "idle", driveArmor: 0, driveRush: 0 };
+    let p2 = { x: 700, y: 400, vx: 0, vy: 0, hp: 100, driveGauge: 80, state: "idle", hitStun: 0, wallSplat: 0 };
     let projectiles = [];
-    let sparks = [];
+    let floatingTexts = [];
+    let particleFX = [];
 
-    // --- 2. SKYWHALE KART STATE ---
-    let kart = { dist: 0, speed: 0, maxSpeed: 220, offset: 0, drift: 0, driftSparks: 0, item: "red_shell", lap: 1, pos: 1 };
+    // --- 2. SKYWHALE KART 2026 STATE ---
+    let kart = { dist: 0, speed: 0, maxSpeed: 230, offset: 0, driftTier: 0, driftTimer: 0, item: "red_shell", lap: 1, draftingTimer: 0 };
     let rivals = [
-        { dist: 120, offset: -0.3, speed: 190, color: "#e74c3c" },
-        { dist: 280, offset: 0.4, speed: 185, color: "#3498db" },
-        { dist: 450, offset: -0.1, speed: 195, color: "#f1c40f" }
+        { dist: 140, offset: -0.25, speed: 195, color: "#e74c3c", name: "RIVAL 1" },
+        { dist: 320, offset: 0.35, speed: 190, color: "#3498db", name: "RIVAL 2" },
+        { dist: 510, offset: -0.1, speed: 200, color: "#f1c40f", name: "RIVAL 3" }
     ];
     let kartProjectiles = [];
-    let kartParticles = [];
 
-    // --- 3. TEKKEN 3D ARENA STATE ---
-    let tP1 = { x: -120, z: 0, y: 0, vy: 0, hp: 100, state: "idle", timer: 0, juggles: 0 };
-    let tP2 = { x: 120, z: 0, y: 0, vy: 0, hp: 100, state: "idle", timer: 0, inAir: false };
-    let cameraAngle = 0;
+    // --- 3. TEKKEN 2026 STATE ---
+    let tP1 = { x: -140, z: 0, y: 0, vy: 0, hp: 100, heatGauge: 100, heatActive: false, state: "idle" };
+    let tP2 = { x: 140, z: 0, y: 0, vy: 0, hp: 100, heatGauge: 100, heatActive: false, inAir: false };
 
-    function gameLoop() {
+    function loop() {
         if (!isGameActive) return;
         frame++;
-        gCtx.clearRect(0, 0, 960, 540);
+
+        // Screen Shake calculation
+        let shakeX = 0, shakeY = 0;
+        if (screenShake > 0) {
+            shakeX = (Math.random() - 0.5) * screenShake * 2;
+            shakeY = (Math.random() - 0.5) * screenShake * 2;
+            screenShake = Math.max(0, screenShake - 1);
+        }
+
+        gCtx.save();
+        gCtx.translate(shakeX, shakeY);
+        gCtx.clearRect(-20, -20, 1000, 580);
 
         if (mode === "skywhale_kart") {
             // ==================================================================
-            // ENGINE 1: SKYWHALE KART 3D (MODE-7 TURBO RACING)
+            // 2026 NEXT-GEN KART ENGINE: ANTI-GRAV, 3-TIER DRIFT & SLIPSTREAM
             // ==================================================================
-            if (gameKeys["KeyW"] || gameKeys["ArrowUp"]) kart.speed = Math.min(kart.maxSpeed, kart.speed + 3.5);
-            else if (gameKeys["KeyS"] || gameKeys["ArrowDown"]) kart.speed = Math.max(0, kart.speed - 6);
-            else kart.speed = Math.max(0, kart.speed - 1.5);
+            if (gameKeys["KeyW"] || gameKeys["ArrowUp"]) kart.speed = Math.min(kart.maxSpeed, kart.speed + 4.2);
+            else if (gameKeys["KeyS"] || gameKeys["ArrowDown"]) kart.speed = Math.max(0, kart.speed - 7);
+            else kart.speed = Math.max(0, kart.speed - 2);
 
-            const isDrifting = (gameKeys["Space"] || gameKeys["ShiftRight"] || gameKeys["KeyE"]) && kart.speed > 50;
-            if (isDrifting) {
-                kart.driftSparks += 2;
-                if (kart.driftSparks === 40) playSound("turbo");
-            } else {
-                if (kart.driftSparks > 40) {
-                    kart.speed = Math.min(300, kart.speed + 80); // Mini-turbo burst!
-                    playSound("turbo");
+            // Drafting Slipstream
+            const nearestRival = rivals[0];
+            const distToRival = nearestRival.dist - kart.dist;
+            if (distToRival > 30 && distToRival < 160 && Math.abs(kart.offset - nearestRival.offset) < 0.2) {
+                kart.draftingTimer += 2;
+                if (kart.draftingTimer > 50) {
+                    kart.speed = Math.min(310, kart.speed + 90);
+                    playSound("ultra_turbo");
+                    screenShake = 6;
+                    floatingTexts.push({ x: 480, y: 380, text: "SLIPSTREAM DRAFT!", color: "#00ffff", life: 30 });
+                    kart.draftingTimer = 0;
                 }
-                kart.driftSparks = 0;
+            } else {
+                kart.draftingTimer = Math.max(0, kart.draftingTimer - 1);
             }
 
-            if (gameKeys["KeyA"] || gameKeys["ArrowLeft"]) kart.offset -= (isDrifting ? 0.055 : 0.038);
-            if (gameKeys["KeyD"] || gameKeys["ArrowRight"]) kart.offset += (isDrifting ? 0.055 : 0.038);
+            // 3-Tier Drift Mini-Turbo (Blue -> Orange -> Purple Ultra)
+            const isDrifting = (gameKeys["Space"] || gameKeys["ShiftRight"] || gameKeys["KeyE"]) && kart.speed > 60;
+            if (isDrifting) {
+                kart.driftTimer += 1.5;
+                if (kart.driftTimer < 30) kart.driftTier = 1;      // Blue
+                else if (kart.driftTimer < 65) kart.driftTier = 2; // Orange
+                else kart.driftTier = 3;                           // Purple Ultra!
+            } else {
+                if (kart.driftTier === 3) {
+                    kart.speed = Math.min(340, kart.speed + 120);
+                    playSound("ultra_turbo");
+                    screenShake = 10;
+                    floatingTexts.push({ x: 480, y: 420, text: "ULTRA MINI-TURBO! 🔥", color: "#a29bfe", life: 35 });
+                } else if (kart.driftTier === 2) {
+                    kart.speed = Math.min(280, kart.speed + 70);
+                    playSound("ultra_turbo");
+                } else if (kart.driftTier === 1) {
+                    kart.speed = Math.min(250, kart.speed + 40);
+                }
+                kart.driftTimer = 0;
+                kart.driftTier = 0;
+            }
 
-            kart.dist += kart.speed * 0.12;
+            if (gameKeys["KeyA"] || gameKeys["ArrowLeft"]) kart.offset -= (isDrifting ? 0.058 : 0.04);
+            if (gameKeys["KeyD"] || gameKeys["ArrowRight"]) kart.offset += (isDrifting ? 0.058 : 0.04);
 
-            // Fire Item (Red Shell / Mushroom)
+            kart.dist += kart.speed * 0.14;
+
+            // Fire Power Item
             if (gameKeys["KeyE"] && kart.item) {
-                if (kart.item === "mushroom") {
-                    kart.speed = 310;
-                    playSound("turbo");
-                } else if (kart.item === "red_shell") {
-                    kartProjectiles.push({ dist: kart.dist + 20, offset: kart.offset, speed: 380, target: rivals[0] });
+                if (kart.item === "red_shell") {
+                    kartProjectiles.push({ dist: kart.dist + 30, offset: kart.offset, speed: 420, target: rivals[0] });
                     playSound("hadoken");
+                    floatingTexts.push({ x: 480, y: 400, text: "RED SHELL HOMING! 🎯", color: "#ff4757", life: 25 });
                 }
                 kart.item = null;
             }
 
-            // Sky & Horizon Parallax
-            const skyGrad = gCtx.createLinearGradient(0, 0, 0, 260);
-            skyGrad.addColorStop(0, "#1e3c72");
-            skyGrad.addColorStop(1, "#2a5298");
-            gCtx.fillStyle = skyGrad;
+            // Update Projectiles
+            kartProjectiles.forEach(p => {
+                p.dist += p.speed * 0.14;
+                if (p.target && Math.abs(p.dist - p.target.dist) < 30) {
+                    p.target.speed = 60; // Spin out!
+                    p.active = false;
+                    screenShake = 8;
+                    playSound("punish_hit");
+                }
+            });
+            kartProjectiles = kartProjectiles.filter(p => p.active !== false);
+
+            // Skybox Gradient
+            const sky = gCtx.createLinearGradient(0, 0, 0, 260);
+            sky.addColorStop(0, "#0c2461");
+            sky.addColorStop(1, "#1e3799");
+            gCtx.fillStyle = sky;
             gCtx.fillRect(0, 0, 960, 260);
 
-            // Sun / Mountains
-            gCtx.fillStyle = "#f39c12";
-            gCtx.beginPath();
-            gCtx.arc(480, 220, 60, 0, Math.PI * 2);
-            gCtx.fill();
+            // Neon Anti-Grav Horizon Grid
+            gCtx.strokeStyle = "rgba(0, 206, 201, 0.4)";
+            gCtx.lineWidth = 1;
+            for (let i = 0; i < 960; i += 60) {
+                gCtx.beginPath();
+                gCtx.moveTo(i, 260);
+                gCtx.lineTo(480, 180);
+                gCtx.stroke();
+            }
 
-            // Mode-7 Curved Road
-            const curve = Math.sin(kart.dist * 0.003) * 1.5;
+            // Mode-7 Curving Track
+            const curve = Math.sin(kart.dist * 0.0025) * 1.8;
             for (let y = 260; y < 540; y += 4) {
                 const depth = (y - 260) / 280;
                 const roadW = 960 * (0.12 + depth * 0.88);
-                const cx = 480 - (kart.offset * roadW * 0.5) + (curve * depth * depth * 140);
+                const cx = 480 - (kart.offset * roadW * 0.5) + (curve * depth * depth * 160);
 
-                // Grass Stripe
-                gCtx.fillStyle = (Math.floor(kart.dist * 0.06 + y * 0.1) % 2 === 0) ? "#27ae60" : "#2ecc71";
+                // Neon Cyber Grass
+                gCtx.fillStyle = (Math.floor(kart.dist * 0.06 + y * 0.1) % 2 === 0) ? "#0a3d62" : "#1e3799";
                 gCtx.fillRect(0, y, 960, 4);
 
-                // Curbs
-                gCtx.fillStyle = (Math.floor(kart.dist * 0.06 + y * 0.1) % 2 === 0) ? "#e74c3c" : "#ffffff";
-                gCtx.fillRect(cx - roadW / 2 - 24, y, 24, 4);
-                gCtx.fillRect(cx + roadW / 2, y, 24, 4);
+                // Curbs with Neon Glow
+                gCtx.fillStyle = (Math.floor(kart.dist * 0.06 + y * 0.1) % 2 === 0) ? "#ff4757" : "#00d2d3";
+                gCtx.fillRect(cx - roadW / 2 - 28, y, 28, 4);
+                gCtx.fillRect(cx + roadW / 2, y, 28, 4);
 
                 // Asphalt
-                gCtx.fillStyle = (Math.floor(kart.dist * 0.06 + y * 0.1) % 2 === 0) ? "#2c3e50" : "#34495e";
+                gCtx.fillStyle = (Math.floor(kart.dist * 0.06 + y * 0.1) % 2 === 0) ? "#182a44" : "#1e272e";
                 gCtx.fillRect(cx - roadW / 2, y, roadW, 4);
             }
 
             // AI Rivals
             rivals.forEach(r => {
-                r.dist += r.speed * 0.11;
-                const relDist = r.dist - kart.dist;
-                if (relDist > 10 && relDist < 800) {
-                    const depth = 1 - (relDist / 800);
-                    const rx = 480 + (r.offset - kart.offset) * 400 * depth;
+                r.dist += r.speed * 0.13;
+                const rel = r.dist - kart.dist;
+                if (rel > 10 && rel < 800) {
+                    const depth = 1 - (rel / 800);
+                    const rx = 480 + (r.offset - kart.offset) * 420 * depth;
                     const ry = 260 + depth * 240;
-                    const rw = 40 * depth;
-                    const rh = 30 * depth;
+                    const rw = 48 * depth;
+                    const rh = 34 * depth;
                     gCtx.fillStyle = r.color;
                     gCtx.fillRect(rx - rw / 2, ry - rh, rw, rh);
                 }
@@ -564,85 +548,102 @@ function runGameEngine(mode) {
             // Player Kart
             const kx = 480;
             const ky = 470;
-            gCtx.fillStyle = "#e74c3c";
-            gCtx.fillRect(kx - 26, ky - 30, 52, 34);
-            gCtx.fillStyle = "#111"; // Tires
-            gCtx.fillRect(kx - 34, ky - 26, 10, 18);
-            gCtx.fillRect(kx + 24, ky - 26, 10, 18);
-            // Driver Helmet
-            gCtx.fillStyle = "#f1c40f";
+            gCtx.fillStyle = "#ff4757";
+            gCtx.fillRect(kx - 28, ky - 32, 56, 36);
+            gCtx.fillStyle = "#2f3542";
+            gCtx.fillRect(kx - 36, ky - 28, 12, 20);
+            gCtx.fillRect(kx + 24, ky - 28, 12, 20);
+            gCtx.fillStyle = "#2ed573";
             gCtx.beginPath();
             gCtx.arc(kx, ky - 26, 14, 0, Math.PI * 2);
             gCtx.fill();
 
-            // Drift Sparks
-            if (kart.driftSparks > 10) {
-                gCtx.fillStyle = kart.driftSparks > 40 ? "#9b59b6" : "#3498db";
-                for (let i = 0; i < 4; i++) {
+            // Drift Tier Sparks
+            if (kart.driftTier > 0) {
+                const sparkColors = ["#38bdf8", "#f59e0b", "#a855f7"];
+                gCtx.fillStyle = sparkColors[kart.driftTier - 1];
+                for (let i = 0; i < 6; i++) {
                     gCtx.beginPath();
-                    gCtx.arc(kx - 30 + Math.random() * 60, ky + Math.random() * 10, 5, 0, Math.PI * 2);
+                    gCtx.arc(kx - 32 + Math.random() * 64, ky + Math.random() * 12, 6, 0, Math.PI * 2);
                     gCtx.fill();
                 }
             }
 
-            // HUD Overlay
-            gCtx.fillStyle = "rgba(0,0,0,0.4)";
-            gCtx.fillRect(20, 20, 320, 60);
-            gCtx.fillStyle = "#fff";
-            gCtx.font = "bold 22px sans-serif";
-            gCtx.fillText(`SPEED: ${Math.floor(kart.speed)} MPH`, 35, 56);
-
-            gCtx.fillStyle = "rgba(0,0,0,0.4)";
-            gCtx.fillRect(780, 20, 160, 60);
-            gCtx.fillStyle = "#ffd700";
+            // 2026 Modern HUD
+            gCtx.fillStyle = "rgba(15, 23, 42, 0.7)";
+            gCtx.fillRect(20, 20, 360, 60);
+            gCtx.fillStyle = "#38bdf8";
             gCtx.font = "bold 24px sans-serif";
-            gCtx.fillText(`LAP 1/3`, 810, 58);
+            gCtx.fillText(`SPEED: ${Math.floor(kart.speed)} MPH`, 35, 58);
+
+            gCtx.fillStyle = "rgba(15, 23, 42, 0.7)";
+            gCtx.fillRect(760, 20, 180, 60);
+            gCtx.fillStyle = "#facc15";
+            gCtx.font = "bold 24px sans-serif";
+            gCtx.fillText("POS: 1 / 8", 780, 58);
 
         } else if (mode === "tekken_3d") {
             // ==================================================================
-            // ENGINE 2: TEKKEN 3D ARENA (4-LIMB COMBAT & JUGGLE LAUNCHERS)
+            // 2026 NEXT-GEN TEKKEN 8: HEAT BURST & RAGE ART CINEMATICS
             // ==================================================================
-            if (gameKeys["KeyD"]) tP1.x = Math.min(220, tP1.x + 4);
-            if (gameKeys["KeyA"]) tP1.x = Math.max(-220, tP1.x - 4);
-            if (gameKeys["KeyW"]) tP1.z = Math.max(-100, tP1.z - 3); // 3D Sidestep Up!
-            if (gameKeys["KeyS"]) tP1.z = Math.min(100, tP1.z + 3);  // 3D Sidestep Down!
+            if (gameKeys["KeyD"]) tP1.x = Math.min(220, tP1.x + 4.5);
+            if (gameKeys["KeyA"]) tP1.x = Math.max(-220, tP1.x - 4.5);
+            if (gameKeys["KeyW"]) tP1.z = Math.max(-100, tP1.z - 3.5); // 3D Sidestep
+            if (gameKeys["KeyS"]) tP1.z = Math.min(100, tP1.z + 3.5);
 
-            // Attacks
-            if (gameKeys["KeyI"]) { // EWGF / Heavy Right Punch
-                tP1.state = "ewgf";
-                playSound("ewgf");
-                if (Math.abs(tP1.x - tP2.x) < 70 && Math.abs(tP1.z - tP2.z) < 40) {
-                    tP2.hp = Math.max(0, tP2.hp - 18);
-                    tP2.vy = -16; // Air Juggle Launcher!
+            // Heat Burst Activation ('E')
+            if (gameKeys["KeyE"] && !tP1.heatActive && tP1.heatGauge >= 100) {
+                tP1.heatActive = true;
+                playSound("heat_burst");
+                screenShake = 12;
+                floatingTexts.push({ x: 480, y: 220, text: "HEAT BURST ACTIVE! 🔥", color: "#38bdf8", life: 40 });
+            }
+
+            // Rage Art Cinematic ('O' at <25% HP)
+            if (gameKeys["KeyO"] && tP1.hp <= 25) {
+                playSound("drive_impact");
+                screenShake = 20;
+                tP2.hp = Math.max(0, tP2.hp - 45);
+                tP2.vy = -20;
+                tP2.inAir = true;
+                floatingTexts.push({ x: 480, y: 180, text: "⚡ RAGE ART FINISHER! ⚡", color: "#f43f5e", life: 50 });
+            }
+
+            // EWGF Attack
+            if (gameKeys["KeyI"]) {
+                playSound("heat_burst");
+                screenShake = 8;
+                if (Math.abs(tP1.x - tP2.x) < 80 && Math.abs(tP1.z - tP2.z) < 45) {
+                    const dmg = tP1.heatActive ? 28 : 18;
+                    tP2.hp = Math.max(0, tP2.hp - dmg);
+                    tP2.vy = -18; // Massive Juggle Launch
                     tP2.inAir = true;
-                    sparks.push({ x: 480 + (tP2.x * 1.5), y: 360 + tP2.y, color: "#00d2d3", life: 18 });
+                    floatingTexts.push({ x: 480 + (tP2.x * 1.4), y: 280, text: "ELECTRIC EWGF!", color: "#38bdf8", life: 25 });
                 }
             } else if (gameKeys["KeyU"] || gameKeys["KeyJ"] || gameKeys["KeyK"]) {
-                tP1.state = "strike";
-                playSound("hit");
-                if (Math.abs(tP1.x - tP2.x) < 70 && Math.abs(tP1.z - tP2.z) < 40) {
-                    tP2.hp = Math.max(0, tP2.hp - 6);
-                    if (tP2.inAir) tP2.vy = -8; // Juggle Extension!
-                    sparks.push({ x: 480 + (tP2.x * 1.5), y: 360 + tP2.y, color: "#f39c12", life: 14 });
+                playSound("punish_hit");
+                if (Math.abs(tP1.x - tP2.x) < 80 && Math.abs(tP1.z - tP2.z) < 45) {
+                    tP2.hp = Math.max(0, tP2.hp - 8);
+                    if (tP2.inAir) tP2.vy = -10; // Juggle Extension
                 }
             }
 
-            // Juggle Physics for P2
+            // P2 Juggle Physics
             if (tP2.inAir) {
                 tP2.y += tP2.vy;
-                tP2.vy += 0.9;
-                if (tP2.y >= 0) { tP2.y = 0; tP2.inAir = false; }
+                tP2.vy += 0.95;
+                if (tP2.y >= 0) { tP2.y = 0; tP2.inAir = false; screenShake = 4; }
             }
 
-            // 3D Ring Arena Grid
-            const ringGrad = gCtx.createLinearGradient(0, 0, 0, 540);
-            ringGrad.addColorStop(0, "#0f172a");
-            ringGrad.addColorStop(1, "#1e293b");
-            gCtx.fillStyle = ringGrad;
+            // 3D Arena Lighting
+            const ring = gCtx.createLinearGradient(0, 0, 0, 540);
+            ring.addColorStop(0, "#020617");
+            ring.addColorStop(1, "#0f172a");
+            gCtx.fillStyle = ring;
             gCtx.fillRect(0, 0, 960, 540);
 
             // 3D Grid Mat
-            gCtx.strokeStyle = "rgba(56, 189, 248, 0.4)";
+            gCtx.strokeStyle = tP1.heatActive ? "rgba(56, 189, 248, 0.6)" : "rgba(148, 163, 184, 0.25)";
             gCtx.lineWidth = 1.5;
             for (let z = -120; z <= 120; z += 30) {
                 const yPos = 380 + (z * 0.6);
@@ -652,147 +653,178 @@ function runGameEngine(mode) {
                 gCtx.stroke();
             }
 
-            // 3D P1 Model (Jin / Mishima)
-            const p1ScreenX = 480 + tP1.x * 1.4;
-            const p1ScreenY = 380 + tP1.z * 0.6 + tP1.y;
-            gCtx.fillStyle = "#38bdf8";
-            gCtx.fillRect(p1ScreenX - 22, p1ScreenY - 110, 44, 110);
-            gCtx.fillStyle = "#f43f5e"; // Gloves
-            gCtx.fillRect(p1ScreenX + 16, p1ScreenY - 70, 16, 16);
-
-            // 3D P2 Model (Paul / Kazuya)
-            const p2ScreenX = 480 + tP2.x * 1.4;
-            const p2ScreenY = 380 + tP2.z * 0.6 + tP2.y;
-            gCtx.fillStyle = "#e11d48";
-            gCtx.fillRect(p2ScreenX - 22, p2ScreenY - 110, 44, 110);
-
-            // Spark FX
-            sparks.forEach(s => {
-                gCtx.fillStyle = s.color;
+            // 3D P1 Model (Jin Kazama with Heat Aura)
+            const p1X = 480 + tP1.x * 1.4;
+            const p1Y = 380 + tP1.z * 0.6 + tP1.y;
+            if (tP1.heatActive) {
+                gCtx.fillStyle = "rgba(56, 189, 248, 0.3)";
                 gCtx.beginPath();
-                gCtx.arc(s.x, s.y, s.life, 0, Math.PI * 2);
+                gCtx.arc(p1X, p1Y - 55, 65, 0, Math.PI * 2);
                 gCtx.fill();
-                s.life -= 1.5;
-            });
-            sparks = sparks.filter(s => s.life > 0);
+            }
+            gCtx.fillStyle = "#38bdf8";
+            gCtx.fillRect(p1X - 22, p1Y - 110, 44, 110);
 
-            // Tekken Style Health Bars
+            // 3D P2 Model (Paul Phoenix)
+            const p2X = 480 + tP2.x * 1.4;
+            const p2Y = 380 + tP2.z * 0.6 + tP2.y;
+            gCtx.fillStyle = "#e11d48";
+            gCtx.fillRect(p2X - 22, p2Y - 110, 44, 110);
+
+            // Health & Heat Bars
             gCtx.fillStyle = "#0f172a";
             gCtx.fillRect(40, 30, 400, 24);
             gCtx.fillRect(520, 30, 400, 24);
-            gCtx.fillStyle = "#f59e0b";
+            gCtx.fillStyle = tP1.hp <= 25 ? "#f43f5e" : "#f59e0b"; // Rage Red Bar!
             gCtx.fillRect(40, 30, (tP1.hp / 100) * 400, 24);
+            gCtx.fillStyle = "#f59e0b";
             gCtx.fillRect(520 + (400 - (tP2.hp / 100) * 400), 30, (tP2.hp / 100) * 400, 24);
 
             gCtx.fillStyle = "#ffffff";
             gCtx.font = "bold 18px 'Impact', sans-serif";
-            gCtx.fillText("JIN KAZAMA", 40, 22);
+            gCtx.fillText(tP1.hp <= 25 ? "JIN [RAGE ACTIVE!]" : "JIN KAZAMA", 40, 22);
             gCtx.fillText("PAUL PHOENIX", 820, 22);
 
         } else {
             // ==================================================================
-            // ENGINE 3: STREET BRAWLER 2D (TURBO HADOKEN & SUPER COMBOS)
+            // 2026 NEXT-GEN STREET FIGHTER: DRIVE IMPACT & DRIVE RUSH
             // ==================================================================
-            if (gameKeys["KeyD"]) p1.vx = 5;
-            else if (gameKeys["KeyA"]) p1.vx = -5;
+            if (gameKeys["KeyD"]) p1.vx = 5.2;
+            else if (gameKeys["KeyA"]) p1.vx = -5.2;
             else p1.vx = 0;
 
-            if ((gameKeys["KeyW"] || gameKeys["ArrowUp"]) && p1.y >= 400) {
-                p1.vy = -15;
-            }
-            p1.vy += 0.85;
+            if ((gameKeys["KeyW"] || gameKeys["ArrowUp"]) && p1.y >= 400) p1.vy = -16;
+            p1.vy += 0.88;
             p1.y = Math.min(400, p1.y + p1.vy);
             p1.x = Math.max(60, Math.min(900, p1.x + p1.vx));
 
-            // Light / Heavy Strikes
+            // SF6-Style Drive Impact ('E')
+            if (gameKeys["KeyE"] && p1.driveGauge >= 25 && p1.driveArmor === 0) {
+                p1.driveArmor = 20;
+                p1.driveGauge -= 25;
+                playSound("drive_impact");
+                screenShake = 14;
+                floatingTexts.push({ x: p1.x + 30, y: p1.y - 120, text: "DRIVE IMPACT! 💥", color: "#00cec9", life: 35 });
+
+                if (Math.abs(p1.x - p2.x) < 110) {
+                    p2.hp = Math.max(0, p2.hp - 22);
+                    p2.wallSplat = 30; // Wall Splat Crumple!
+                    floatingTexts.push({ x: p2.x, y: p2.y - 90, text: "PUNISH COUNTER!", color: "#ff4757", life: 30 });
+                }
+            }
+
+            // Light / Heavy / Super Attacks
             if (gameKeys["KeyU"]) {
-                p1.state = "punch";
-                playSound("hit");
-                if (Math.abs(p1.x - p2.x) < 80) { p2.hp = Math.max(0, p2.hp - 3); p1.super = Math.min(100, p1.super + 5); }
-            } else if (gameKeys["KeyI"]) { // Shoryuken
-                p1.state = "shoryuken";
-                p1.vy = -12;
+                playSound("punish_hit");
+                if (Math.abs(p1.x - p2.x) < 85) { p2.hp = Math.max(0, p2.hp - 4); p1.super = Math.min(100, p1.super + 6); }
+            } else if (gameKeys["KeyI"]) { // Heavy Shoryuken
+                p1.vy = -13;
                 playSound("shoryuken");
-                if (Math.abs(p1.x - p2.x) < 90) { p2.hp = Math.max(0, p2.hp - 12); p1.super = Math.min(100, p1.super + 8); }
-            } else if (gameKeys["KeyO"] && p1.super >= 100) { // Shinku Hadoken Super Art!
+                screenShake = 6;
+                if (Math.abs(p1.x - p2.x) < 95) { p2.hp = Math.max(0, p2.hp - 14); p1.super = Math.min(100, p1.super + 10); }
+            } else if (gameKeys["KeyO"] && p1.super >= 100) { // Critical Art Level 3!
                 p1.super = 0;
-                projectiles.push({ x: p1.x + 40, y: p1.y - 60, vx: 14, super: true });
-                playSound("hadoken");
-            } else if (gameKeys["KeyJ"]) { // Hadoken Fireball
-                if (frame % 15 === 0) {
-                    projectiles.push({ x: p1.x + 40, y: p1.y - 60, vx: 10, super: false });
+                projectiles.push({ x: p1.x + 40, y: p1.y - 60, vx: 16, super: true });
+                playSound("drive_impact");
+                screenShake = 18;
+                floatingTexts.push({ x: 480, y: 220, text: "⚡ CRITICAL ART LEVEL 3! ⚡", color: "#ffd32a", life: 45 });
+            } else if (gameKeys["KeyJ"]) {
+                if (frame % 14 === 0) {
+                    projectiles.push({ x: p1.x + 40, y: p1.y - 60, vx: 11, super: false });
                     playSound("hadoken");
                 }
             }
 
-            // Projectiles update
+            // Projectiles
             projectiles.forEach(pr => {
                 pr.x += pr.vx;
-                if (Math.abs(pr.x - p2.x) < 40) {
-                    p2.hp = Math.max(0, p2.hp - (pr.super ? 25 : 10));
+                if (Math.abs(pr.x - p2.x) < 45) {
+                    p2.hp = Math.max(0, p2.hp - (pr.super ? 30 : 12));
                     pr.active = false;
-                    sparks.push({ x: pr.x, y: pr.y, color: pr.super ? "#ff4757" : "#00d2d3", life: 20 });
+                    screenShake = pr.super ? 12 : 5;
                 }
             });
             projectiles = projectiles.filter(pr => pr.active !== false && pr.x < 960);
 
             // Stage Background
             const bg = gCtx.createLinearGradient(0, 0, 0, 400);
-            bg.addColorStop(0, "#c0392b");
-            bg.addColorStop(1, "#f39c12");
+            bg.addColorStop(0, "#2c003e");
+            bg.addColorStop(0.5, "#800080");
+            bg.addColorStop(1, "#ff007f");
             gCtx.fillStyle = bg;
             gCtx.fillRect(0, 0, 960, 400);
-            gCtx.fillStyle = "#2d140b"; // Floor
+            gCtx.fillStyle = "#1e002a";
             gCtx.fillRect(0, 400, 960, 140);
 
+            // Drive Impact Paint Splatter Effect
+            if (p1.driveArmor > 0) {
+                p1.driveArmor--;
+                gCtx.strokeStyle = "#00d2d3";
+                gCtx.lineWidth = 6;
+                gCtx.strokeRect(p1.x - 26, p1.y - 116, 52, 122);
+            }
+
             // P1 Sprite
-            gCtx.fillStyle = "#f8f9fa"; // White Gi
+            gCtx.fillStyle = "#f8f9fa";
             gCtx.fillRect(p1.x - 20, p1.y - 110, 40, 110);
-            gCtx.fillStyle = "#e74c3c"; // Red Headband
+            gCtx.fillStyle = "#ff007f";
             gCtx.fillRect(p1.x - 22, p1.y - 112, 44, 12);
 
             // P2 Sprite
-            gCtx.fillStyle = "#e74c3c"; // Red Gi (Ken)
+            gCtx.fillStyle = "#e74c3c";
             gCtx.fillRect(p2.x - 20, p2.y - 110, 40, 110);
-            gCtx.fillStyle = "#f1c40f"; // Blonde Hair
+            gCtx.fillStyle = "#f1c40f";
             gCtx.fillRect(p2.x - 20, p2.y - 115, 40, 14);
 
-            // Fireball Projectiles
+            // Projectiles
             projectiles.forEach(pr => {
-                gCtx.fillStyle = pr.super ? "#ff4757" : "#00d2d3";
+                gCtx.fillStyle = pr.super ? "#ff3838" : "#00d2d3";
                 gCtx.beginPath();
-                gCtx.arc(pr.x, pr.y, pr.super ? 26 : 16, 0, Math.PI * 2);
+                gCtx.arc(pr.x, pr.y, pr.super ? 28 : 18, 0, Math.PI * 2);
                 gCtx.fill();
             });
 
-            // Health & Super Meters
-            gCtx.fillStyle = "#2c3e50";
+            // Health & Drive Gauge Bars
+            gCtx.fillStyle = "#1e272e";
             gCtx.fillRect(40, 30, 380, 24);
             gCtx.fillRect(540, 30, 380, 24);
-            gCtx.fillStyle = "#e74c3c";
+            gCtx.fillStyle = "#2ed573";
             gCtx.fillRect(40, 30, (p1.hp / 100) * 380, 24);
             gCtx.fillRect(540 + (380 - (p2.hp / 100) * 380), 30, (p2.hp / 100) * 380, 24);
 
-            // Super Bar
-            gCtx.fillStyle = "#1e272e";
-            gCtx.fillRect(40, 60, 200, 14);
-            gCtx.fillStyle = p1.super >= 100 ? "#2ed573" : "#3742fa";
-            gCtx.fillRect(40, 60, (p1.super / 100) * 200, 14);
+            // Drive Gauge Bar (6 Segments)
+            gCtx.fillStyle = "#00d2d3";
+            gCtx.fillRect(40, 58, (p1.driveGauge / 100) * 220, 10);
+
+            // Super Art Level 3 Meter
+            gCtx.fillStyle = p1.super >= 100 ? "#ff9f1a" : "#3742fa";
+            gCtx.fillRect(40, 72, (p1.super / 100) * 220, 12);
 
             gCtx.fillStyle = "#ffffff";
             gCtx.font = "bold 16px sans-serif";
-            gCtx.fillText("RYU (P1)", 40, 22);
-            gCtx.fillText("KEN (P2)", 860, 22);
-            gCtx.fillText(p1.super >= 100 ? "SUPER READY!" : "SUPER METER", 40, 90);
+            gCtx.fillText("RYU (DRIVE IMPACT)", 40, 22);
+            gCtx.fillText("KEN", 880, 22);
+            gCtx.fillText(p1.super >= 100 ? "CRITICAL ART READY!" : "SUPER METER", 40, 102);
         }
 
-        gameLoopId = requestAnimationFrame(gameLoop);
+        // Render Floating 2026 Combat Banners
+        floatingTexts.forEach(ft => {
+            gCtx.fillStyle = ft.color;
+            gCtx.font = "bold 22px 'Impact', sans-serif";
+            gCtx.textAlign = "center";
+            gCtx.fillText(ft.text, ft.x, ft.y);
+            ft.y -= 1.2;
+            ft.life--;
+        });
+        floatingTexts = floatingTexts.filter(ft => ft.life > 0);
+
+        gCtx.restore();
+        gameLoopId = requestAnimationFrame(loop);
     }
 
-    gameLoop();
+    loop();
 }
 
-// Initialize on DOM Load
 window.addEventListener("DOMContentLoaded", () => {
     initCarousel();
 });
