@@ -1,0 +1,26 @@
+{
+    "control": [
+        {
+            "VTOY_DEFAULT_SEARCH_ROOT": "/",
+            "VTOY_DEFAULT_IMAGE": "/skywhale-arcade-1.0.iso"
+        }
+    ],
+    "theme": {
+        "file": "/ventoy/theme/theme.txt",
+        "gfxmode": "1920x1080",
+        "display_mode": "GUI"
+    },
+    "persistence": [
+        {
+            "image": "/skywhale-arcade-1.0.iso",
+            "backend": "/skywhale-persistence.dat",
+            "autosel": 1
+        }
+    ],
+    "menu_class": [
+        {
+            "key": "skywhale",
+            "class": "custom"
+        }
+    ]
+}
